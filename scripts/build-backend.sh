@@ -120,11 +120,7 @@ PY
     verify_source
 fi
 
-export GOMODCACHE="${KEYBASE_MINIMAL_GOMODCACHE:-${GOMODCACHE:-$BUILD_ROOT/go-mod}}"
-export GOCACHE="${KEYBASE_MINIMAL_GOCACHE:-${GOCACHE:-$BUILD_ROOT/go-cache}}"
-export GOTOOLCHAIN=local GOWORK=off GOFLAGS= GOSUMDB=sum.golang.org
-export GOPROXY=https://proxy.golang.org,direct
-unset GOPRIVATE GONOSUMDB GONOPROXY
+source "$PROJECT_ROOT/scripts/backend-environment.sh"
 if [ -d /Applications/Xcode.app/Contents/Developer ]; then
     export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 fi
@@ -155,14 +151,18 @@ printf '%s\n' "Building the production minimalist backend..."
 go build -mod=readonly -trimpath -buildvcs=false -tags production,minimalist -ldflags=-buildid= -o "$TEMP_BINARY" ./keybase
 verify_source
 chmod 755 "$TEMP_BINARY"
-/usr/bin/codesign --force --options runtime --timestamp=none \
+SIGN_TIMESTAMP=--timestamp=none
+if [ "${KEYBASE_MINIMAL_RELEASE:-0}" = 1 ]; then SIGN_TIMESTAMP=--timestamp; fi
+/usr/bin/codesign --force --options runtime "$SIGN_TIMESTAMP" \
     --identifier io.github.mrichard91.keybase-minimal.backend --sign "${KEYBASE_MINIMAL_SIGN_IDENTITY:--}" "$TEMP_BINARY"
 /usr/bin/codesign --verify --strict "$TEMP_BINARY"
 # The checker uses a fixed early-exit diagnostic before account/service startup,
 # validates direct native dependencies, and records retained Go module metadata.
 python3 "$PROJECT_ROOT/scripts/check-backend-surface.py" --binary "$TEMP_BINARY" \
     --upstream "$UPSTREAM_COMMIT" --report "$TEMP_REPORT"
-python3 "$PROJECT_ROOT/scripts/collect-backend-notices.py" --binary "$TEMP_BINARY" \
+bash "$PROJECT_ROOT/scripts/check-vulnerabilities.sh" --binary "$TEMP_BINARY"
+SELECTED_GO_ROOT="$(go env GOROOT)"
+PATH="$SELECTED_GO_ROOT/bin:$PATH" python3 "$PROJECT_ROOT/scripts/collect-backend-notices.py" --binary "$TEMP_BINARY" \
     --source "$SOURCE_ROOT" --module-cache "$GOMODCACHE" --upstream "$UPSTREAM_COMMIT" \
     --output "$TEMP_NOTICES"
 verify_source

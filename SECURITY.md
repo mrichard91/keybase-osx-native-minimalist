@@ -27,6 +27,11 @@ The app is not App Sandbox isolated; hardened runtime alone is not a sandbox.
   a constrained child environment. App exit prevents new child launches.
 - Private CHAT conversations and identity checks before sends. Unexpected
   identities, malformed replies, and uncertain send results fail closed.
+- Mutating chat operations require an expected account through distinct guarded
+  JSON/RPC entry points. The backend holds its official account-switch lock
+  across account/device verification and the operation. Old helpers reject the
+  new method names; the app never retries through an unguarded method. History
+  reads cannot mark messages read implicitly; receipts use the guarded path.
 - Plain AppKit text only, with rich paste, file drops, link handling, text-system
   data detection, and Writing Tools disabled. External displayed strings pass
   through the ASCII sanitizer. Outbound text has a separate strict limit.
@@ -41,6 +46,14 @@ The app is not App Sandbox isolated; hardened runtime alone is not a sandbox.
   reply/mention decoration, unfurls, live location and rich notifications. These
   strings remain inert text. RPC registration excludes attachment, wallet,
   filesystem, search, bot and other optional interfaces.
+- If the retained official routing decision selects a restricted bot, the post
+  is rejected before encryption. Authorized team membership and recipient
+  cryptography are not silently changed to implement the reduced policy.
+- Official PGP identity/signature processing has a 256 KiB decompressed message
+  limit, including compressed packets. Reviewed upstream hardening and current
+  dependency fixes are recorded in the local patch. Every backend build checks
+  its pinned security toolchain and rejects known module-level vulnerability
+  matches; weekly CI refreshes advisory checks even without new commits.
 - Optional background components use inert implementations. Previews always
   report NEVER and cannot be enabled through settings. This does not write the
   account's shared preview preference.
@@ -81,8 +94,11 @@ in retained code. OS swap, user-copied clipboard text and crash handling are
 outside the frontend's in-memory history guarantee.
 
 The app checks the account around reads and before sends and clears stale state
-when it changes. Separate CLI requests have no atomic expected-account guard;
-do not switch that backend's account during an in-flight send. Separation from
+when it changes or cannot be verified, including during inactive-window account
+monitoring. Guarded mutations verify the expected account atomically in the
+backend. A canceled page request cannot clear a newer request's ownership, and
+post-send read/security failures remain visible beside send confirmation.
+Separation from
 the original service reduces accidental account interference but is not a
 security boundary against malicious software running as the same user.
 
@@ -97,10 +113,10 @@ review, signed/notarized releases and a maintained upstream update process.
 An unpackaged developer run can use the installed full official CLI, validated
 against Keybase's code-signing identity. That mode retains the full service's
 media/background features and shared account state. The UI distinguishes it.
-It rechecks the shared `never` preview preference before sends and blocks slash
-commands, custom emoji names, and known preview-exception domains. Another client
-can change that setting and pre-existing queued work can still run; those
-restrictions are not equivalent to the bundled policy. A packaged build with
+It is read-only: the frontend does not send, join, create conversations, mark
+messages read or write shared preview preferences through that service. Another
+client's shared preferences cannot provide the bundled policy's guarantees.
+A packaged build with
 missing or invalid backend resources never downgrades into compatibility mode.
 
 ## Reporting

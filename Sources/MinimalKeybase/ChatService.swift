@@ -7,10 +7,10 @@ protocol ChatService: Sendable {
     func prepareSecurity() async throws
     func conversations() async throws -> [Conversation]
     func read(conversationID: String, next: String?) async throws -> MessagePage
-    func markRead(conversationID: String, messageID: String) async throws
-    func send(conversationID: String, body: String) async throws
-    func openDirect(usernames: String) async throws -> Conversation
-    func openTeam(name: String, channel: String) async throws -> Conversation
+    func markRead(conversationID: String, messageID: String, expectedAccount: String) async throws
+    func send(conversationID: String, body: String, expectedAccount: String) async throws
+    func openDirect(usernames: String, expectedAccount: String) async throws -> Conversation
+    func openTeam(name: String, channel: String, expectedAccount: String) async throws -> Conversation
 }
 
 extension KeybaseClient: ChatService {}

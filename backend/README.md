@@ -9,9 +9,10 @@ command flag cannot enable the omitted features.
 
 Requirements: macOS, Git, Python 3, Go at least as new as the upstream `go.mod`
 requires, and Xcode or Command Line Tools with the macOS SDK. The script uses the
-installed Go toolchain (`GOTOOLCHAIN=local`) and never installs another toolchain
-automatically. Network access is needed for the source and dependencies on the
-first build.
+security-patched toolchain in `.go-version` through Go's checksum-verified
+toolchain mechanism. Network access is needed for source/dependencies and fresh
+vulnerability data. The official source pin is retained with reviewed security
+backports and dependency updates in the patch, rather than a broad feature rebase.
 
 From the repository root:
 
@@ -24,10 +25,17 @@ The outputs are `build/backend/keybase-minimalist`,
 `build/backend/backend.json`, `build/backend/surface-report.json` and
 `build/backend/THIRD-PARTY-NOTICES.txt`. The executable is signed with hardened runtime and
 an ad-hoc identity by default. Set `KEYBASE_MINIMAL_SIGN_IDENTITY` to a local
-signing identity when needed. These local signatures omit a signing timestamp;
-distribution signing and notarization remain a separate release step. Changing
+signing identity when needed. Local development signatures omit a signing
+timestamp. `scripts/release-app.sh` requires Developer ID signing with secure
+timestamps, then notarization/stapling and Gatekeeper assessment. Changing
 the helper's signature changes its SHA-256, so its manifest and containing app
 must be rebuilt together.
+
+`scripts/check-vulnerabilities.sh` uses pinned govulncheck v1.9.0 in binary,
+module-level mode. It reads metadata without starting the backend or accessing
+an account, and fails the build on known advisory matches. The deployment target
+in `.macos-version` is passed to CGO compilation and external linking; final
+packaging verifies actual Mach-O minimum versions for both executables.
 
 The manifest records policy version 1, the exact upstream commit, the signed
 binary's SHA-256, the checked-in patch's SHA-256 and the Go version used to compile

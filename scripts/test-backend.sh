@@ -3,11 +3,7 @@ set -euo pipefail
 
 PROJECT_ROOT="$(cd "$(dirname "$0")/.." && pwd -P)"
 cd "$PROJECT_ROOT"
-export GOMODCACHE="${KEYBASE_MINIMAL_GOMODCACHE:-${GOMODCACHE:-$PROJECT_ROOT/build/go-mod}}"
-export GOCACHE="${KEYBASE_MINIMAL_GOCACHE:-${GOCACHE:-$PROJECT_ROOT/build/go-cache}}"
-export GOTOOLCHAIN=local GOWORK=off GOFLAGS= GOSUMDB=sum.golang.org
-export GOPROXY=https://proxy.golang.org,direct
-unset GOPRIVATE GONOSUMDB GONOPROXY
+source "$PROJECT_ROOT/scripts/backend-environment.sh"
 if [ -d /Applications/Xcode.app/Contents/Developer ]; then
     export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 fi

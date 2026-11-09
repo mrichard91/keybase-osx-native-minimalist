@@ -38,17 +38,12 @@ public actor KeybaseClient {
         return username
     }
 
-    /// The bundled backend fixes previews off without changing account settings.
-    /// Compatibility mode changes the official shared preference. Check before sends.
+    /// Compatibility mode is read-only and never changes shared preferences.
     public func prepareSecurity() async throws {
+        guard bundledBackend else { return }
         let settings = try await api("getunfurlsettings") as? [String: Any]
-        guard let mode = settings?["mode"] as? String else { throw KeybaseClientError.invalidReply }
-        if mode != "never" {
-            guard !bundledBackend else { throw KeybaseClientError.previewsNotDisabled }
-            guard let saved = try await api("setunfurlsettings", options: ["mode": "never", "whitelist": []]) as? Bool,
-                  saved else { throw KeybaseClientError.previewsNotDisabled }
-            let verified = try await api("getunfurlsettings") as? [String: Any]
-            guard verified?["mode"] as? String == "never" else { throw KeybaseClientError.previewsNotDisabled }
+        guard settings?["mode"] as? String == "never" else {
+            throw KeybaseClientError.previewsNotDisabled
         }
     }
 
@@ -72,59 +67,32 @@ public actor KeybaseClient {
         return try ChatDecoder.page(from: result, conversationID: conversationID)
     }
 
-    public func markRead(conversationID: String, messageID: String) async throws {
+    public func markRead(conversationID: String, messageID: String, expectedAccount: String) async throws {
+        try requireGuardedMutations(expectedAccount)
         try validateConversationID(conversationID)
         guard knownConversations[conversationID] != nil,
               let id = UInt32(messageID), id > 0 else { throw KeybaseClientError.invalidConversation }
-        _ = try await api("mark", options: ["conversation_id": conversationID, "message_id": id])
+        _ = try await api("mark_guarded", options: ["conversation_id": conversationID, "message_id": id, "expected_account": expectedAccount])
     }
 
-    public func send(conversationID: String, body: String) async throws {
+    public func send(conversationID: String, body: String, expectedAccount: String) async throws {
+        try requireGuardedMutations(expectedAccount)
         try validateConversationID(conversationID)
         let plainBody = try ASCIIText.validateOutgoing(body)
-        // The bundled service treats these strings literally. The full official
-        // service performs optional actions while sending, so compatibility needs
-        // the extra conservative text restrictions below.
-        if !bundledBackend {
-            guard !plainBody.trimmingCharacters(in: .whitespacesAndNewlines).hasPrefix("/") else {
-                throw KeybaseClientError.commandNotAllowed
-            }
-            // Official NEVER mode still auto-whitelists these domains, including
-            // giphy.com subdomains. Reject the domain text conservatively, including
-            // percent encodings, instead of maintaining a second URL parser.
-            var domainText = plainBody.lowercased()
-            for _ in 0..<3 {
-                if domainText.contains("giphy.com") || domainText.contains("keybasemaps") {
-                    throw KeybaseClientError.automaticPreviewNotAllowed
-                }
-                guard let decoded = domainText.removingPercentEncoding, decoded != domainText else { break }
-                domainText = decoded.lowercased()
-            }
-            // Official EmojiSource.Harvest scans this grammar, even for a text send,
-            // and can download/re-upload custom emoji. Stock names cannot be shadowed
-            // without a # suffix. Reject every other match before invoking the service.
-            let emojiPattern = try NSRegularExpression(pattern: ":([^:\\s]+):")
-            let range = NSRange(plainBody.startIndex..<plainBody.endIndex, in: plainBody)
-            for match in emojiPattern.matches(in: plainBody, range: range) {
-                guard let matchedRange = Range(match.range, in: plainBody),
-                      ASCIIText.isKnownEmojiShortcode(String(plainBody[matchedRange])) else {
-                    throw KeybaseClientError.customEmojiNotAllowed
-                }
-            }
-        }
         _ = try await refreshConversation(conversationID)
         try await prepareSecurity()
         // Explicit false prevents the CLI ChatUI from approving inline Stellar payments.
-        let result = try await api("send", options: ["conversation_id": conversationID,
+        let result = try await api("send_guarded", options: ["conversation_id": conversationID,
                                                      "message": ["body": plainBody], "nonblock": false,
-                                                     "confirm_lumen_send": false])
+                                                     "confirm_lumen_send": false, "expected_account": expectedAccount])
         guard let dictionary = result as? [String: Any], ChatDecoder.messageID(dictionary["id"]) != nil else {
             // Never retry automatically: a failed response can follow a successful send.
             throw KeybaseClientError.service("The send result could not be confirmed. Refresh the conversation before trying again.")
         }
     }
 
-    public func openDirect(usernames: String) async throws -> Conversation {
+    public func openDirect(usernames: String, expectedAccount: String) async throws -> Conversation {
+        try requireGuardedMutations(expectedAccount)
         // Validate before case folding: Unicode characters such as Kelvin sign
         // can lowercase to ASCII and otherwise target an unintended account.
         guard usernames.utf8.count <= 4096, usernames.utf8.allSatisfy({ $0 < 128 }) else {
@@ -134,14 +102,15 @@ public actor KeybaseClient {
             .map { $0.trimmingCharacters(in: .whitespaces).lowercased() }
         guard !users.isEmpty, users.count <= 20, users.allSatisfy(Self.validUsername),
               Set(users).count == users.count else { throw KeybaseClientError.invalidRecipients }
-        let result = try await api("newconv", options: ["channel": ["name": users.joined(separator: ","),
+        let result = try await api("newconv_guarded", options: ["expected_account": expectedAccount, "channel": ["name": users.joined(separator: ","),
                                     "public": false, "members_type": "impteamnative", "topic_type": "CHAT"]])
         guard let id = (result as? [String: Any])?["id"] as? String else { throw KeybaseClientError.invalidReply }
         return try await refreshConversation(id)
     }
 
     /// Only joins an existing channel. It never creates teams or channels.
-    public func openTeam(name: String, channel: String) async throws -> Conversation {
+    public func openTeam(name: String, channel: String, expectedAccount: String) async throws -> Conversation {
+        try requireGuardedMutations(expectedAccount)
         guard name.utf8.count <= 255, channel.utf8.count <= 255,
               name.utf8.allSatisfy({ $0 < 128 }), channel.utf8.allSatisfy({ $0 < 128 }) else {
             throw KeybaseClientError.invalidChannel
@@ -156,7 +125,7 @@ public actor KeybaseClient {
             $0.isTeam && $0.name == team && $0.topic == topic
         }
         guard matches.count == 1, let conversation = matches.first else { throw KeybaseClientError.channelNotFound }
-        _ = try await api("join", options: ["conversation_id": conversation.id])
+        _ = try await api("join_guarded", options: ["conversation_id": conversation.id, "expected_account": expectedAccount])
         knownConversations[conversation.id] = conversation
         return conversation
     }
@@ -171,6 +140,11 @@ public actor KeybaseClient {
         }
         knownConversations[id] = conversation
         return conversation
+    }
+
+    private func requireGuardedMutations(_ expectedAccount: String) throws {
+        guard bundledBackend else { throw KeybaseClientError.readOnlyBackend }
+        guard Self.validUsername(expectedAccount) else { throw KeybaseClientError.invalidExpectedAccount }
     }
 
     private func validateConversationID(_ id: String) throws {

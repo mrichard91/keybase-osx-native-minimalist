@@ -62,6 +62,12 @@ is a non-optional JSON Boolean.
 
 ## Full-service behavior and compatibility restrictions
 
+Compatibility is now read-only. The observations below describe the earlier
+defensive sending workarounds and the pinned full service's behavior; they are
+not current frontend sending capabilities. Shared preview preferences and
+separate account probes could not provide the bundled backend's fixed policy
+and atomic account binding, so the frontend no longer mutates through that mode.
+
 The official `PostLocal` path is not a passive text transport. These restrictions
 are intentional defenses against extra processing observed in the pinned source:
 
@@ -113,7 +119,7 @@ can run an already saved task directly. This frontend neither starts nor cancels
 those existing jobs. It does not guarantee that the entire official service
 cannot process or download media.
 
-The JSON API does not provide an atomic per-message switch disabling all command,
+The pinned official JSON API does not provide an atomic per-message switch disabling all command,
 emoji, payment, and preview processing. The bundled backend supplies a compile-time policy and isolated namespace to
 remove these optional execution paths. It still needs independent review and
 live compatibility acceptance; the established identity and encryption

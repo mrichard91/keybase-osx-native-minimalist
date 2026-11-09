@@ -71,6 +71,8 @@ public enum KeybaseClientError: LocalizedError, Equatable {
     case customEmojiNotAllowed
     case automaticPreviewNotAllowed
     case offline
+    case readOnlyBackend
+    case invalidExpectedAccount
 
     public var errorDescription: String? {
         switch self {
@@ -86,6 +88,8 @@ public enum KeybaseClientError: LocalizedError, Equatable {
         case .customEmojiNotAllowed: return "Only built-in emoji shortcodes are supported. This colon-delimited text could make Keybase load custom media."
         case .automaticPreviewNotAllowed: return "Keybase always previews Giphy and Keybase maps links, even when previews are disabled. Those domains are blocked."
         case .offline: return "The Keybase service is offline. Reconnect before loading or sending messages."
+        case .readOnlyBackend: return "Compatibility mode is read-only. Use the bundled minimal backend to send, open conversations, or mark messages read safely."
+        case .invalidExpectedAccount: return "The expected Keybase account is invalid. Reconnect before changing conversations."
         }
     }
 }

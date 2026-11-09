@@ -45,8 +45,44 @@ private actor FakeCommands {
     func recordedArguments() -> [[String]] { arguments }
 }
 
+/// Models the boundary that the bundled backend must enforce, including an
+/// account switch between the settings response and the mutation request.
+private actor GuardedCommands {
+    var account = "alice"
+    let supportsGuard: Bool
+    var effects = 0
+    var methods: [String] = []
+    var expectedAccounts: [String] = []
+
+    init(supportsGuard: Bool = true) { self.supportsGuard = supportsGuard }
+
+    func run(_ input: Data?) throws -> ProcessOutput {
+        guard let input else { return ProcessOutput(stdout: Data((account + "\n").utf8), stderr: Data(), status: 0) }
+        let request = try JSONSerialization.jsonObject(with: input) as! [String: Any]
+        let method = request["method"] as! String
+        methods.append(method)
+        let options = (request["params"] as? [String: Any])?["options"] as? [String: Any] ?? [:]
+        let data: Data
+        switch method {
+        case "list": data = try reply(listResult([conversation()]))
+        case "getunfurlsettings":
+            account = "bob"
+            data = try reply(["mode": "never"])
+        case "send_guarded":
+            let expected = options["expected_account"] as? String ?? ""
+            expectedAccounts.append(expected)
+            if !supportsGuard || expected != account {
+                data = try JSONSerialization.data(withJSONObject: ["error": ["message": supportsGuard ? "Expected account does not match" : "Unknown method"]])
+            } else { effects += 1; data = try reply(["id": 1]) }
+        case "send": effects += 1; data = try reply(["id": 1])
+        default: throw KeybaseClientError.invalidReply
+        }
+        return ProcessOutput(stdout: data, stderr: Data(), status: 0)
+    }
+}
+
 final class KeybaseClientTests: XCTestCase {
-    private func client(_ commands: FakeCommands, bundledBackend: Bool = false) -> KeybaseClient {
+    private func client(_ commands: FakeCommands, bundledBackend: Bool = true) -> KeybaseClient {
         KeybaseClient(executable: URL(fileURLWithPath: "/test/keybase"), bundledBackend: bundledBackend, runner: { url, args, input, timeout, limit in
             try await commands.run(url, args, input, timeout, limit)
         })
@@ -213,64 +249,115 @@ final class KeybaseClientTests: XCTestCase {
         }
     }
 
-    func testSendDisablesAndVerifiesPreviewsAndNormalizesEmoji() async throws {
-        let commands = try FakeCommands([listResult([conversation()]), ["mode": "always"], true,
-                                        ["mode": "never"], ["id": 7, "message": "message sent"]])
-        try await client(commands).send(conversationID: testConversationID, body: "hello 😀")
+    func testSendUsesGuardedMethodAndNormalizesEmoji() async throws {
+        let commands = try FakeCommands([listResult([conversation()]), ["mode": "never"], ["id": 7, "message": "message sent"]])
+        try await client(commands).send(conversationID: testConversationID, body: "hello 😀", expectedAccount: "alice")
         let methods = try await commands.methods()
-        XCTAssertEqual(methods, ["list", "getunfurlsettings", "setunfurlsettings", "getunfurlsettings", "send"])
+        XCTAssertEqual(methods, ["list", "getunfurlsettings", "send_guarded"])
         let requests = try await commands.requests()
         let options = (requests.last!["params"] as! [String: Any])["options"] as! [String: Any]
         XCTAssertEqual((options["message"] as! [String: Any])["body"] as? String, "hello :grinning:")
         XCTAssertEqual(options["confirm_lumen_send"] as? Bool, false)
         XCTAssertEqual(options["nonblock"] as? Bool, false)
+        XCTAssertEqual(options["expected_account"] as? String, "alice")
+    }
+
+    func testAccountSwitchAtMutationBoundaryFailsWithoutSendingOrFallback() async throws {
+        for supported in [true, false] {
+            let commands = GuardedCommands(supportsGuard: supported)
+            let service = KeybaseClient(executable: URL(fileURLWithPath: "/test/keybase"), bundledBackend: true) { _, _, input, _, _ in
+                try await commands.run(input)
+            }
+            let account = try await service.account()
+            XCTAssertEqual(account, "alice")
+            do {
+                try await service.send(conversationID: testConversationID, body: "Draft prepared as Alice", expectedAccount: account)
+                XCTFail("A switched account or old backend must not send")
+            } catch { XCTAssertTrue(error is KeybaseClientError) }
+            let effects = await commands.effects
+            let methods = await commands.methods
+            let expected = await commands.expectedAccounts
+            XCTAssertEqual(effects, 0)
+            XCTAssertEqual(expected, ["alice"])
+            XCTAssertEqual(methods, ["list", "getunfurlsettings", "send_guarded"])
+        }
+    }
+
+    func testOtherMutationsCarryExpectedAccountOnlyThroughGuardedMethods() async throws {
+        let team = conversation(name: "fixture", topic: "general", members: "team")
+        let commands = try FakeCommands([listResult([conversation()]), [String: Any](), ["id": testConversationID],
+                                        listResult([conversation()]), listResult([team]), [String: Any]()])
+        let service = client(commands)
+        _ = try await service.conversations()
+        try await service.markRead(conversationID: testConversationID, messageID: "1", expectedAccount: "alice")
+        _ = try await service.openDirect(usernames: "bob", expectedAccount: "alice")
+        _ = try await service.openTeam(name: "fixture", channel: "general", expectedAccount: "alice")
+        let requests = try await commands.requests()
+        let mutations = requests.filter { ["mark_guarded", "newconv_guarded", "join_guarded"].contains($0["method"] as? String ?? "") }
+        XCTAssertEqual(mutations.count, 3)
+        for request in mutations {
+            let options = (request["params"] as! [String: Any])["options"] as! [String: Any]
+            XCTAssertEqual(options["expected_account"] as? String, "alice")
+        }
     }
 
     func testSendBlockedIfPreviewSettingDoesNotStick() async throws {
         let commands = try FakeCommands([listResult([conversation()]), ["mode": "always"], true, ["mode": "always"]])
         do {
-            try await client(commands).send(conversationID: testConversationID, body: "hello")
+            try await client(commands).send(conversationID: testConversationID, body: "hello", expectedAccount: "alice")
             XCTFail("Unsafe send was accepted")
         } catch { XCTAssertEqual(error as? KeybaseClientError, .previewsNotDisabled) }
         let methods = try await commands.methods()
-        XCTAssertFalse(methods.contains("send"))
+        XCTAssertFalse(methods.contains("send_guarded"))
     }
 
-    func testSlashCommandsAndUnicodeAreRejectedBeforeAnyProcess() async throws {
-        for text in ["/giphy dogs", " \n/flip", "hello 中文", ":custom-emoji:", ":smile#2:", ":SMILE:"] {
+    func testCompatibilityMutationsAndPreviewChangesFailClosedBeforeAnyProcess() async throws {
+        let commands = try FakeCommands([])
+        let service = client(commands, bundledBackend: false)
+        try await service.prepareSecurity()
+        for body in ["ordinary text", "https://example.com/", "/giphy dogs", ":custom-emoji:"] {
+            do { try await service.send(conversationID: testConversationID, body: body, expectedAccount: "alice"); XCTFail("Read-only backend sent") }
+            catch { XCTAssertEqual(error as? KeybaseClientError, .readOnlyBackend) }
+        }
+        do { try await service.markRead(conversationID: testConversationID, messageID: "1", expectedAccount: "alice"); XCTFail("Read-only backend marked") }
+        catch { XCTAssertEqual(error as? KeybaseClientError, .readOnlyBackend) }
+        do { _ = try await service.openDirect(usernames: "bob", expectedAccount: "alice"); XCTFail("Read-only backend created") }
+        catch { XCTAssertEqual(error as? KeybaseClientError, .readOnlyBackend) }
+        do { _ = try await service.openTeam(name: "fixture", channel: "general", expectedAccount: "alice"); XCTFail("Read-only backend joined") }
+        catch { XCTAssertEqual(error as? KeybaseClientError, .readOnlyBackend) }
+        let methods = try await commands.methods()
+        XCTAssertTrue(methods.isEmpty)
+    }
+
+    func testInvalidExpectedAccountAndUnicodeFailBeforeAnyProcess() async throws {
+        for expected in ["", "Alice", "alice,bob", "al\u{202e}ice"] {
             let commands = try FakeCommands([])
-            do { try await client(commands).send(conversationID: testConversationID, body: text); XCTFail("Unsafe body accepted") }
-            catch { }
+            do { try await client(commands).send(conversationID: testConversationID, body: "hello", expectedAccount: expected); XCTFail("Invalid account accepted") }
+            catch { XCTAssertEqual(error as? KeybaseClientError, .invalidExpectedAccount) }
             let methods = try await commands.methods()
             XCTAssertTrue(methods.isEmpty)
         }
+        let commands = try FakeCommands([])
+        do { try await client(commands).send(conversationID: testConversationID, body: "hello 中文", expectedAccount: "alice"); XCTFail("Unicode body accepted") }
+        catch { XCTAssertTrue(error is ASCIIText.ValidationError) }
+        let methods = try await commands.methods()
+        XCTAssertTrue(methods.isEmpty)
     }
 
     func testSendIdentityFailureStopsBeforeMutation() async throws {
         let commands = try FakeCommands([["identify_failures": [["username": "alice"]], "conversations": [conversation()]]])
-        do { try await client(commands).send(conversationID: testConversationID, body: "hello"); XCTFail("Unsafe identity accepted") }
+        do { try await client(commands).send(conversationID: testConversationID, body: "hello", expectedAccount: "alice"); XCTFail("Unsafe identity accepted") }
         catch { XCTAssertEqual(error as? KeybaseClientError, .identityFailure) }
         let methods = try await commands.methods()
         XCTAssertEqual(methods, ["list"])
     }
 
-    func testNeverModeAutomaticPreviewExceptionsBlockedBeforeService() async throws {
-        for body in ["https://media.giphy.com/media/id/giphy.gif", "https://GIPHY.COM/test", "https://keybasemaps/path",
-                     "https://%67iphy.com/test", "https://giphy%2ecom/test"] {
-            let commands = try FakeCommands([])
-            do { try await client(commands).send(conversationID: testConversationID, body: body); XCTFail("Automatic preview accepted") }
-            catch { XCTAssertEqual(error as? KeybaseClientError, .automaticPreviewNotAllowed) }
-            let methods = try await commands.methods()
-            XCTAssertTrue(methods.isEmpty)
-        }
-    }
-
     func testBundledBackendSendsLiteralASCIIWithoutOptionalServiceActions() async throws {
         let body = "/literal 18:00:00 :custom-emoji: https://giphy.com/image 😀"
         let commands = try FakeCommands([listResult([conversation()]), ["mode": "never"], ["id": 8]])
-        try await client(commands, bundledBackend: true).send(conversationID: testConversationID, body: body)
+        try await client(commands, bundledBackend: true).send(conversationID: testConversationID, body: body, expectedAccount: "alice")
         let methods = try await commands.methods()
-        XCTAssertEqual(methods, ["list", "getunfurlsettings", "send"])
+        XCTAssertEqual(methods, ["list", "getunfurlsettings", "send_guarded"])
         let requests = try await commands.requests()
         let options = (requests.last!["params"] as! [String: Any])["options"] as! [String: Any]
         XCTAssertEqual((options["message"] as! [String: Any])["body"] as? String,
@@ -288,15 +375,15 @@ final class KeybaseClientTests: XCTestCase {
     func testExistingTeamChannelJoinedByIDWithoutCreation() async throws {
         let item = conversation(name: "example", topic: "general", members: "team")
         let commands = try FakeCommands([listResult([item]), [String: Any]()])
-        let value = try await client(commands).openTeam(name: "example", channel: "general")
+        let value = try await client(commands).openTeam(name: "example", channel: "general", expectedAccount: "alice")
         XCTAssertEqual(value.displayName, "example #general")
         let methods = try await commands.methods()
-        XCTAssertEqual(methods, ["listconvsonname", "join"])
+        XCTAssertEqual(methods, ["listconvsonname", "join_guarded"])
     }
 
     func testMissingTeamChannelNeverCreated() async throws {
         let commands = try FakeCommands([listResult([])])
-        do { _ = try await client(commands).openTeam(name: "example", channel: "new-channel"); XCTFail("Missing channel created") }
+        do { _ = try await client(commands).openTeam(name: "example", channel: "new-channel", expectedAccount: "alice"); XCTFail("Missing channel created") }
         catch { XCTAssertEqual(error as? KeybaseClientError, .channelNotFound) }
         let methods = try await commands.methods()
         XCTAssertEqual(methods, ["listconvsonname"])
@@ -305,11 +392,11 @@ final class KeybaseClientTests: XCTestCase {
     func testUnicodeRecipientsRejectedBeforeCaseFoldingOrServiceCalls() async throws {
         let commands = try FakeCommands([])
         let client = client(commands)
-        do { _ = try await client.openDirect(usernames: "\u{212a}atie"); XCTFail("Unicode username was case-folded") }
+        do { _ = try await client.openDirect(usernames: "\u{212a}atie", expectedAccount: "alice"); XCTFail("Unicode username was case-folded") }
         catch { XCTAssertEqual(error as? KeybaseClientError, .invalidRecipients) }
-        do { _ = try await client.openTeam(name: "\u{212a}eybase", channel: "general"); XCTFail("Unicode team was case-folded") }
+        do { _ = try await client.openTeam(name: "\u{212a}eybase", channel: "general", expectedAccount: "alice"); XCTFail("Unicode team was case-folded") }
         catch { XCTAssertEqual(error as? KeybaseClientError, .invalidChannel) }
-        do { _ = try await client.openTeam(name: "keybase", channel: "\u{212a}eys"); XCTFail("Unicode channel was case-folded") }
+        do { _ = try await client.openTeam(name: "keybase", channel: "\u{212a}eys", expectedAccount: "alice"); XCTFail("Unicode channel was case-folded") }
         catch { XCTAssertEqual(error as? KeybaseClientError, .invalidChannel) }
         let methods = try await commands.methods()
         XCTAssertTrue(methods.isEmpty)

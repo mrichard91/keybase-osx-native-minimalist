@@ -1,6 +1,6 @@
 diff --git a/go/avatars/render.go b/go/avatars/render.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..10e11eae70c857dc357b8162798078110d02c81a
+index 0000000..10e11ea
 --- /dev/null
 +++ b/go/avatars/render.go
 @@ -0,0 +1,94 @@
@@ -100,7 +100,7 @@ index 0000000000000000000000000000000000000000..10e11eae70c857dc357b816279807811
 +}
 diff --git a/go/avatars/render_minimalist.go b/go/avatars/render_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..118745022a1d43406d6e56ad38ef10ef0fbf4c11
+index 0000000..1187450
 --- /dev/null
 +++ b/go/avatars/render_minimalist.go
 @@ -0,0 +1,14 @@
@@ -119,7 +119,7 @@ index 0000000000000000000000000000000000000000..118745022a1d43406d6e56ad38ef10ef
 +	return nil, 0, errors.New("avatar rendering disabled in minimalist build")
 +}
 diff --git a/go/avatars/utils.go b/go/avatars/utils.go
-index 09b7b47412d6b6dd9cbcfab4bc103e43c6e07d46..967ea85e9cd7f1720387f7d3a392ed2a8366059d 100644
+index 09b7b47..967ea85 100644
 --- a/go/avatars/utils.go
 +++ b/go/avatars/utils.go
 @@ -4,9 +4,6 @@ import (
@@ -225,7 +225,7 @@ index 09b7b47412d6b6dd9cbcfab4bc103e43c6e07d46..967ea85e9cd7f1720387f7d3a392ed2a
 -	return color.RGBA{0, 0, 0, 0}
 -}
 diff --git a/go/chat/attachments/audio.go b/go/chat/attachments/audio.go
-index 175327dba8c69b49e51d3a30bb7e4282aa9e1345..5ae540602105052da6d8500befb490afb7ba84ab 100644
+index 175327d..5ae5406 100644
 --- a/go/chat/attachments/audio.go
 +++ b/go/chat/attachments/audio.go
 @@ -1,3 +1,5 @@
@@ -236,7 +236,7 @@ index 175327dba8c69b49e51d3a30bb7e4282aa9e1345..5ae540602105052da6d8500befb490af
  import (
 diff --git a/go/chat/attachments/audio_minimalist.go b/go/chat/attachments/audio_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..1dd7e8236c62e8d958e05076a40ad465924c6c04
+index 0000000..1dd7e82
 --- /dev/null
 +++ b/go/chat/attachments/audio_minimalist.go
 @@ -0,0 +1,12 @@
@@ -253,7 +253,7 @@ index 0000000000000000000000000000000000000000..1dd7e8236c62e8d958e05076a40ad465
 +	return chat1.MakePreviewRes{}, errMediaDisabled
 +}
 diff --git a/go/chat/attachments/audio_test.go b/go/chat/attachments/audio_test.go
-index 21a85803d80ae19dcb6e5fb0a8bb6d79ba39df4b..ff9631491d9ee1b96fb74c304eef78df4847ca74 100644
+index 21a8580..ff96314 100644
 --- a/go/chat/attachments/audio_test.go
 +++ b/go/chat/attachments/audio_test.go
 @@ -1,3 +1,5 @@
@@ -264,7 +264,7 @@ index 21a85803d80ae19dcb6e5fb0a8bb6d79ba39df4b..ff9631491d9ee1b96fb74c304eef78df
  import (
 diff --git a/go/chat/attachments/gif.go b/go/chat/attachments/gif.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..b586dede29bd7e19e7e4dbe32976a210171b4b1f
+index 0000000..b586ded
 --- /dev/null
 +++ b/go/chat/attachments/gif.go
 @@ -0,0 +1,22 @@
@@ -292,7 +292,7 @@ index 0000000000000000000000000000000000000000..b586dede29bd7e19e7e4dbe32976a210
 +}
 diff --git a/go/chat/attachments/gif_minimalist.go b/go/chat/attachments/gif_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..cabe53cdcd1755665541dc00c8bffe2329d2856c
+index 0000000..cabe53c
 --- /dev/null
 +++ b/go/chat/attachments/gif_minimalist.go
 @@ -0,0 +1,12 @@
@@ -309,7 +309,7 @@ index 0000000000000000000000000000000000000000..cabe53cdcd1755665541dc00c8bffe23
 +	return errMediaDisabled
 +}
 diff --git a/go/chat/attachments/preview.go b/go/chat/attachments/preview.go
-index d40b6a8f5e4586e6cc4acad384df5f4c467d77e7..8e676cc7ee55e8b5ca631ed04becdd93e2d1c810 100644
+index d40b6a8..8e676cc 100644
 --- a/go/chat/attachments/preview.go
 +++ b/go/chat/attachments/preview.go
 @@ -1,3 +1,5 @@
@@ -319,7 +319,7 @@ index d40b6a8f5e4586e6cc4acad384df5f4c467d77e7..8e676cc7ee55e8b5ca631ed04becdd93
  
  import (
 diff --git a/go/chat/attachments/preview_darwin.go b/go/chat/attachments/preview_darwin.go
-index ac6efa7b4e9461dd18940f290b68e6243e053525..eb88b805fa6fcd94c5fe9dec84359a23cf46f44f 100644
+index ac6efa7..eb88b80 100644
 --- a/go/chat/attachments/preview_darwin.go
 +++ b/go/chat/attachments/preview_darwin.go
 @@ -1,5 +1,5 @@
@@ -331,7 +331,7 @@ index ac6efa7b4e9461dd18940f290b68e6243e053525..eb88b805fa6fcd94c5fe9dec84359a23
  package attachments
  
 diff --git a/go/chat/attachments/preview_darwin_ios.go b/go/chat/attachments/preview_darwin_ios.go
-index 1efa101b1f24ef3bf6e11d2a8e097272d48cd58a..659792980bfc998fa078ba3f4995b04e0ea4c6fe 100644
+index 1efa101..6597929 100644
 --- a/go/chat/attachments/preview_darwin_ios.go
 +++ b/go/chat/attachments/preview_darwin_ios.go
 @@ -1,5 +1,5 @@
@@ -343,7 +343,7 @@ index 1efa101b1f24ef3bf6e11d2a8e097272d48cd58a..659792980bfc998fa078ba3f4995b04e
  package attachments
  
 diff --git a/go/chat/attachments/preview_darwin_noios.go b/go/chat/attachments/preview_darwin_noios.go
-index 59c288146b6dcdae21247e3916e76e2c04967530..b0f01da04228e1a17e117b5fb0ba8d312da5a692 100644
+index 59c2881..b0f01da 100644
 --- a/go/chat/attachments/preview_darwin_noios.go
 +++ b/go/chat/attachments/preview_darwin_noios.go
 @@ -1,5 +1,5 @@
@@ -355,7 +355,7 @@ index 59c288146b6dcdae21247e3916e76e2c04967530..b0f01da04228e1a17e117b5fb0ba8d31
  package attachments
  
 diff --git a/go/chat/attachments/preview_dummy.go b/go/chat/attachments/preview_dummy.go
-index 2b83ed856e2d29aec25c4ca7b62102cc0f6f5b6b..4653ca8eeca4d7b72ac79bf7ba408074fea8eff2 100644
+index 2b83ed8..4653ca8 100644
 --- a/go/chat/attachments/preview_dummy.go
 +++ b/go/chat/attachments/preview_dummy.go
 @@ -1,5 +1,5 @@
@@ -388,7 +388,7 @@ index 2b83ed856e2d29aec25c4ca7b62102cc0f6f5b6b..4653ca8eeca4d7b72ac79bf7ba408074
  }
 diff --git a/go/chat/attachments/preview_minimalist.go b/go/chat/attachments/preview_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..33b129c9addf6467c337f14ebb9f7fd4902adeed
+index 0000000..33b129c
 --- /dev/null
 +++ b/go/chat/attachments/preview_minimalist.go
 @@ -0,0 +1,46 @@
@@ -439,7 +439,7 @@ index 0000000000000000000000000000000000000000..33b129c9addf6467c337f14ebb9f7fd4
 +// importing or linking any native audio/video/image framework.
 +func LinkNoop() {}
 diff --git a/go/chat/attachments/preview_native.go b/go/chat/attachments/preview_native.go
-index 1e46056be29c017a3075a96e3f3b3a1e0e9e8897..e3a6c75ec91a4a4c18fd40a9af9a5acc754ac361 100644
+index 1e46056..e3a6c75 100644
 --- a/go/chat/attachments/preview_native.go
 +++ b/go/chat/attachments/preview_native.go
 @@ -1,5 +1,6 @@
@@ -451,7 +451,7 @@ index 1e46056be29c017a3075a96e3f3b3a1e0e9e8897..e3a6c75ec91a4a4c18fd40a9af9a5acc
  package attachments
  
 diff --git a/go/chat/attachments/preview_native_test.go b/go/chat/attachments/preview_native_test.go
-index 72f7fbb21f248e2f63f869a9c9a72bd09f32ab04..b6f9fcbbab42149c9e0842641052df1ee08d5125 100644
+index 72f7fbb..b6f9fcb 100644
 --- a/go/chat/attachments/preview_native_test.go
 +++ b/go/chat/attachments/preview_native_test.go
 @@ -1,5 +1,6 @@
@@ -463,7 +463,7 @@ index 72f7fbb21f248e2f63f869a9c9a72bd09f32ab04..b6f9fcbbab42149c9e0842641052df1e
  package attachments
  
 diff --git a/go/chat/attachments/utils.go b/go/chat/attachments/utils.go
-index 36e6f73cf3a19a0a8e5d654f6418f9679381f450..3c5cb9332a0878a588e33e9d014f2e8fa457c073 100644
+index 36e6f73..3c5cb93 100644
 --- a/go/chat/attachments/utils.go
 +++ b/go/chat/attachments/utils.go
 @@ -5,8 +5,6 @@ import (
@@ -491,7 +491,7 @@ index 36e6f73cf3a19a0a8e5d654f6418f9679381f450..3c5cb9332a0878a588e33e9d014f2e8f
 -	return png.Encode(dest, g.Image[0])
 -}
 diff --git a/go/chat/convsource.go b/go/chat/convsource.go
-index dac3cfe8b46d19ada5f6949c26273afb2ed7f785..34c3035f22777a67229585c9219e08720ee770be 100644
+index dac3cfe..34c3035 100644
 --- a/go/chat/convsource.go
 +++ b/go/chat/convsource.go
 @@ -56,6 +56,9 @@ func (s *baseConversationSource) Sign(payload []byte) ([]byte, error) {
@@ -535,7 +535,7 @@ index dac3cfe8b46d19ada5f6949c26273afb2ed7f785..34c3035f22777a67229585c9219e0872
  			s.Debug(ctx, "Push: failed to get team ID: %v", err)
 diff --git a/go/chat/emoji_media.go b/go/chat/emoji_media.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..12d216f7605572ff06d1885e34a8829d1daec565
+index 0000000..12d216f
 --- /dev/null
 +++ b/go/chat/emoji_media.go
 @@ -0,0 +1,57 @@
@@ -598,7 +598,7 @@ index 0000000000000000000000000000000000000000..12d216f7605572ff06d1885e34a8829d
 +}
 diff --git a/go/chat/emoji_media_minimalist.go b/go/chat/emoji_media_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..b7adbe2e92e469eb1fc53a28b34d806add1326c6
+index 0000000..b7adbe2
 --- /dev/null
 +++ b/go/chat/emoji_media_minimalist.go
 @@ -0,0 +1,10 @@
@@ -613,7 +613,7 @@ index 0000000000000000000000000000000000000000..b7adbe2e92e469eb1fc53a28b34d806a
 +	return NewEmojiValidationErrorJustError(errMinimalistUnsupported)
 +}
 diff --git a/go/chat/emojisource.go b/go/chat/emojisource.go
-index a1a301f1e1b35beca6cf48d0b71cbe4fd1fdd71a..2fd41582592c3ee131604681bf8eb8548ff55c42 100644
+index a1a301f..2fd4158 100644
 --- a/go/chat/emojisource.go
 +++ b/go/chat/emojisource.go
 @@ -4,7 +4,6 @@ import (
@@ -686,7 +686,7 @@ index a1a301f1e1b35beca6cf48d0b71cbe4fd1fdd71a..2fd41582592c3ee131604681bf8eb854
  	if err != nil {
 diff --git a/go/chat/flip_visualizer.go b/go/chat/flip_visualizer.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..9fb6478d895f97bae1d0821be8acb71e4dca7bbc
+index 0000000..9fb6478
 --- /dev/null
 +++ b/go/chat/flip_visualizer.go
 @@ -0,0 +1,103 @@
@@ -795,7 +795,7 @@ index 0000000000000000000000000000000000000000..9fb6478d895f97bae1d0821be8acb71e
 +}
 diff --git a/go/chat/flip_visualizer_minimalist.go b/go/chat/flip_visualizer_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..7ae85aba3972e5c2ccb7422f8cde38317c222059
+index 0000000..7ae85ab
 --- /dev/null
 +++ b/go/chat/flip_visualizer_minimalist.go
 @@ -0,0 +1,17 @@
@@ -817,7 +817,7 @@ index 0000000000000000000000000000000000000000..7ae85aba3972e5c2ccb7422f8cde3831
 +	}
 +}
 diff --git a/go/chat/flipmanager.go b/go/chat/flipmanager.go
-index 1b4112b0951e7ad1fa38bc25578f8791b49a5a79..807797ae1a2a9660286c17d86ee14ac145b7c76d 100644
+index 1b4112b..807797a 100644
 --- a/go/chat/flipmanager.go
 +++ b/go/chat/flipmanager.go
 @@ -1,17 +1,10 @@
@@ -932,7 +932,7 @@ index 1b4112b0951e7ad1fa38bc25578f8791b49a5a79..807797ae1a2a9660286c17d86ee14ac1
 -	status.RevealVisualization = base64.StdEncoding.EncodeToString(secretBuf.Bytes())
 -}
 diff --git a/go/chat/maps/maps.go b/go/chat/maps/maps.go
-index 02f39bf7a02836def06d2ffd755f96a4e8cd1b2a..2f6147bca32c746585ef356e5f2dbb0073cf759a 100644
+index 02f39bf..2f6147b 100644
 --- a/go/chat/maps/maps.go
 +++ b/go/chat/maps/maps.go
 @@ -1,13 +1,10 @@
@@ -991,7 +991,7 @@ index 02f39bf7a02836def06d2ffd755f96a4e8cd1b2a..2f6147bca32c746585ef356e5f2dbb00
 -}
 diff --git a/go/chat/maps/render.go b/go/chat/maps/render.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..6b2e08da4f470cfc2061bfb49987b6bfad71074f
+index 0000000..6b2e08d
 --- /dev/null
 +++ b/go/chat/maps/render.go
 @@ -0,0 +1,40 @@
@@ -1037,7 +1037,7 @@ index 0000000000000000000000000000000000000000..6b2e08da4f470cfc2061bfb49987b6bf
 +}
 diff --git a/go/chat/maps/render_minimalist.go b/go/chat/maps/render_minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..db6f67524e5dbff8da8d1cbf82a8ee3d17b9e669
+index 0000000..db6f675
 --- /dev/null
 +++ b/go/chat/maps/render_minimalist.go
 @@ -0,0 +1,13 @@
@@ -1054,9 +1054,78 @@ index 0000000000000000000000000000000000000000..db6f67524e5dbff8da8d1cbf82a8ee3d
 +func DecorateMap(context.Context, io.Reader, io.Reader) (io.ReadCloser, int64, error) {
 +	return nil, 0, errors.New("map rendering disabled in minimalist build")
 +}
+diff --git a/go/chat/minimalist_bots_test.go b/go/chat/minimalist_bots_test.go
+new file mode 100644
+index 0000000..93ca532
+--- /dev/null
++++ b/go/chat/minimalist_bots_test.go
+@@ -0,0 +1,63 @@
++//go:build minimalist
++
++package chat
++
++import (
++	"context"
++	"strings"
++	"testing"
++
++	"github.com/keybase/client/go/chat/globals"
++	"github.com/keybase/client/go/chat/types"
++	"github.com/keybase/client/go/chat/utils"
++	"github.com/keybase/client/go/libkb"
++	"github.com/keybase/client/go/protocol/chat1"
++	"github.com/keybase/client/go/protocol/gregor1"
++	"github.com/keybase/client/go/protocol/keybase1"
++	"github.com/stretchr/testify/require"
++)
++
++type minimalistBotSettingsSource struct {
++	types.NameInfoSource
++	settings map[keybase1.UserVersion]keybase1.TeamBotSettings
++}
++
++func (s minimalistBotSettingsSource) TeamBotSettings(context.Context, string, chat1.TLFID,
++	chat1.ConversationMembersType, bool) (map[keybase1.UserVersion]keybase1.TeamBotSettings, error) {
++	return s.settings, nil
++}
++
++func TestMinimalistOfficialBotDecisionFailsClosedBeforeBoxing(t *testing.T) {
++	tc := libkb.SetupTest(t, "minimalist-bot-routing", 1)
++	defer tc.Cleanup()
++	g := globals.NewContext(tc.G, &globals.ChatContext{})
++	// Boxer, network and storage are deliberately absent. This exercises the
++	// real sender's official settings/trigger logic without any account or post.
++	sender := &BlockingSender{Contextified: globals.NewContextified(g), DebugLabeler: utils.NewDebugLabeler(tc.G, "synthetic", false)}
++	bot := keybase1.UserVersion{Uid: keybase1.UID(strings.Repeat("0", 30) + "19"), EldestSeqno: 1}
++	botUID := gregor1.UID(bot.Uid.ToBytes())
++	ctx := globals.CtxAddOverrideNameInfoSource(context.Background(), minimalistBotSettingsSource{
++		settings: map[keybase1.UserVersion]keybase1.TeamBotSettings{bot: {Triggers: []string{"^runme$"}}},
++	})
++	for _, body := range []string{"normal team message", "runme"} {
++		msg := minimalistTextMessage(body)
++		selected, err := sender.applyTeamBotSettings(ctx, nil, &msg, nil, chat1.ConversationMembersType_TEAM, nil, chat1.SenderPrepareOptions{})
++		if body == "runme" {
++			require.ErrorIs(t, err, errMinimalistBotRouting)
++		} else {
++			require.NoError(t, err)
++		}
++		require.Empty(t, selected)
++		require.Equal(t, body, msg.MessageBody.Text().Body)
++	}
++	msg := minimalistTextMessage("already routed")
++	msg.ClientHeader.BotUID = &botUID
++	_, err := sender.applyTeamBotSettings(ctx, nil, &msg, nil, chat1.ConversationMembersType_TEAM, nil, chat1.SenderPrepareOptions{})
++	require.ErrorIs(t, err, errMinimalistBotRouting)
++	require.Equal(t, &botUID, msg.ClientHeader.BotUID, "must reject rather than silently remove recipient")
++
++	emptyCtx := globals.CtxAddOverrideNameInfoSource(context.Background(), minimalistBotSettingsSource{})
++	_, err = sender.applyTeamBotSettings(emptyCtx, nil, &msg, nil, chat1.ConversationMembersType_TEAM, nil, chat1.SenderPrepareOptions{})
++	require.ErrorIs(t, err, errMinimalistBotRouting)
++	require.Equal(t, &botUID, msg.ClientHeader.BotUID, "stale/invalid bot recipient must not become a normal group post")
++}
 diff --git a/go/chat/minimalist_images_test.go b/go/chat/minimalist_images_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..a18591a99d5d19cf749d9b44480cb7b2ba13b4b6
+index 0000000..a18591a
 --- /dev/null
 +++ b/go/chat/minimalist_images_test.go
 @@ -0,0 +1,43 @@
@@ -1105,10 +1174,10 @@ index 0000000000000000000000000000000000000000..a18591a99d5d19cf749d9b44480cb7b2
 +}
 diff --git a/go/chat/minimalist_policy.go b/go/chat/minimalist_policy.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..255954d39c983c74eca6e1b9aed630a1cef25d89
+index 0000000..35687d3
 --- /dev/null
 +++ b/go/chat/minimalist_policy.go
-@@ -0,0 +1,71 @@
+@@ -0,0 +1,73 @@
 +package chat
 +
 +import (
@@ -1118,6 +1187,8 @@ index 0000000000000000000000000000000000000000..255954d39c983c74eca6e1b9aed630a1
 +	"github.com/keybase/client/go/libkb"
 +	"github.com/keybase/client/go/protocol/chat1"
 +)
++
++var errMinimalistBotRouting = errors.New("message not sent: restricted-bot routing is disabled in the minimalist client")
 +
 +var errMinimalistUnsupported = errors.New("operation disabled in minimalist backend: only private ASCII text chat is supported")
 +
@@ -1182,7 +1253,7 @@ index 0000000000000000000000000000000000000000..255954d39c983c74eca6e1b9aed630a1
 +}
 diff --git a/go/chat/minimalist_policy_test.go b/go/chat/minimalist_policy_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..61af23ec2b2dd5eef5f802865ac95d6b9b7c3ef4
+index 0000000..61af23e
 --- /dev/null
 +++ b/go/chat/minimalist_policy_test.go
 @@ -0,0 +1,126 @@
@@ -1313,7 +1384,7 @@ index 0000000000000000000000000000000000000000..61af23ec2b2dd5eef5f802865ac95d6b
 +	}
 +}
 diff --git a/go/chat/push.go b/go/chat/push.go
-index f2891bf960d1ac15f62cfa51fb54427a4c36dc28..c8419c6a2370b317ac4332b6d834727bc36c68e7 100644
+index f2891bf..c8419c6 100644
 --- a/go/chat/push.go
 +++ b/go/chat/push.go
 @@ -568,7 +568,7 @@ func (g *PushHandler) Activity(ctx context.Context, m gregor.OutOfBandMessage) (
@@ -1339,7 +1410,7 @@ index f2891bf960d1ac15f62cfa51fb54427a4c36dc28..c8419c6a2370b317ac4332b6d834727b
  			if pushErr == nil {
  				decmsg, pushErr = g.getReplyMessage(ctx, uid, conv, decmsg)
 diff --git a/go/chat/sender.go b/go/chat/sender.go
-index dfd7c0449b31eedab3dd6073444a35d24ad9aee9..89580288e3cff57ebf59f9fd41cf45b45c9e207e 100644
+index dfd7c04..2ebfcf6 100644
 --- a/go/chat/sender.go
 +++ b/go/chat/sender.go
 @@ -593,6 +593,9 @@ func (s *BlockingSender) handleReplyTo(ctx context.Context, uid gregor1.UID, con
@@ -1392,7 +1463,39 @@ index dfd7c0449b31eedab3dd6073444a35d24ad9aee9..89580288e3cff57ebf59f9fd41cf45b4
  	}
  
  	// encrypt the message
-@@ -1170,6 +1180,9 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
+@@ -1007,7 +1017,22 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
+ func (s *BlockingSender) applyTeamBotSettings(ctx context.Context, uid gregor1.UID,
+ 	msg *chat1.MessagePlaintext, convID *chat1.ConversationID, membersType chat1.ConversationMembersType,
+ 	atMentions []gregor1.UID, opts chat1.SenderPrepareOptions,
+-) ([]gregor1.UID, error) {
++) (botUIDs []gregor1.UID, err error) {
++	// Reject an explicitly supplied recipient before the official code can clear
++	// a stale/invalid bot UID and silently turn it into an ordinary group post.
++	if libkb.IsMinimalistBuild && msg.ClientHeader.BotUID != nil {
++		return nil, errMinimalistBotRouting
++	}
++
++	// Preserve the official recipient decision, but reject a routed message
++	// before Prepare obtains encryption info or boxes/posts anything. Never strip
++	// a bot recipient and silently change the official encryption semantics.
++	defer func() {
++		if libkb.IsMinimalistBuild && err == nil && (len(botUIDs) != 0 || msg.ClientHeader.BotUID != nil) {
++			botUIDs = nil
++			err = errMinimalistBotRouting
++		}
++	}()
+ 	// no bots in KBFS convs
+ 	if membersType == chat1.ConversationMembersType_KBFS {
+ 		return nil, nil
+@@ -1063,7 +1088,6 @@ func (s *BlockingSender) applyTeamBotSettings(ctx context.Context, uid gregor1.U
+ 		mentionMap[uid.String()] = struct{}{}
+ 	}
+ 
+-	var botUIDs []gregor1.UID
+ 	for uv, botSettings := range teamBotSettings {
+ 		botUID := gregor1.UID(uv.Uid.ToBytes())
+ 
+@@ -1170,6 +1194,9 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
  		s.Debug(ctx, "Send: error getting conversation metadata: %v", err)
  		return nil, nil, err
  	}
@@ -1402,7 +1505,7 @@ index dfd7c0449b31eedab3dd6073444a35d24ad9aee9..89580288e3cff57ebf59f9fd41cf45b4
  	s.Debug(ctx, "Send: uid: %s in conversation %s (tlfName: %s) with status: %v", sender,
  		conv.GetConvID(), conv.Info.TlfName, conv.ReaderInfo.Status)
  
-@@ -1320,7 +1333,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
+@@ -1320,7 +1347,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
  		s.Debug(ctx, "Send: failed to update inbox: %s", err)
  	}
  	// Send up to frontend
@@ -1411,7 +1514,7 @@ index dfd7c0449b31eedab3dd6073444a35d24ad9aee9..89580288e3cff57ebf59f9fd41cf45b4
  		unboxedMsg, err = NewReplyFiller(s.G()).FillSingle(ctx, boxed.ClientHeader.Sender, convID,
  			unboxedMsg)
  		if err != nil {
-@@ -1336,7 +1349,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
+@@ -1336,7 +1363,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
  		s.G().ActivityNotifier.Activity(ctx, boxed.ClientHeader.Sender, conv.GetTopicType(), &activity,
  			chat1.ChatActivitySource_LOCAL)
  	}
@@ -1421,7 +1524,7 @@ index dfd7c0449b31eedab3dd6073444a35d24ad9aee9..89580288e3cff57ebf59f9fd41cf45b4
  		go s.G().Unfurler.UnfurlAndSend(globals.BackgroundChatCtx(ctx, s.G()), boxed.ClientHeader.Sender,
  			convID, unboxedMsg)
 diff --git a/go/chat/server.go b/go/chat/server.go
-index dd465a2622ff096be161b8b377f6215a15697ea6..bf246d7a9ac504f673d8f1ad17ca2df0abe9de3a 100644
+index dd465a2..bf246d7 100644
 --- a/go/chat/server.go
 +++ b/go/chat/server.go
 @@ -772,6 +772,12 @@ func (h *Server) SetConversationStatusLocal(ctx context.Context, arg chat1.SetCo
@@ -1493,8 +1596,118 @@ index dd465a2622ff096be161b8b377f6215a15697ea6..bf246d7a9ac504f673d8f1ad17ca2df0
  		// Determine if the messages contains any Stellar payments, and execute
  		// them if so
  		if arg.Msg.MessageBody, err = h.runStellarSendUI(ctx, arg.SessionID, uid, arg.ConversationID,
+diff --git a/go/client/chat_api_handler.go b/go/client/chat_api_handler.go
+index 8e45ddf..52b3718 100644
+--- a/go/client/chat_api_handler.go
++++ b/go/client/chat_api_handler.go
+@@ -191,6 +191,7 @@ func (l ephemeralLifetime) Valid() bool {
+ }
+ 
+ type sendOptionsV1 struct {
++	ExpectedAccount   string `json:"expected_account"`
+ 	Channel           ChatChannel
+ 	ConversationID    chat1.ConvIDStr `json:"conversation_id"`
+ 	Message           ChatMessage
+@@ -202,6 +203,18 @@ type sendOptionsV1 struct {
+ }
+ 
+ func (s sendOptionsV1) Check() error {
++	if libkb.IsMinimalistBuild {
++		n := libkb.NewNormalizedUsername(s.ExpectedAccount)
++		if !n.IsValid() || n.String() != s.ExpectedAccount {
++			return libkb.ErrMinimalistAccountChanged
++		}
++		if s.ConversationID == "" {
++			return errors.New("minimalist mutation requires conversation_id")
++		}
++		if s.Nonblock {
++			return errors.New("minimalist mutation must be synchronous")
++		}
++	}
+ 	if err := checkChannelConv(methodSend, s.Channel, s.ConversationID); err != nil {
+ 		return err
+ 	}
+@@ -225,6 +238,9 @@ type readOptionsV1 struct {
+ }
+ 
+ func (r readOptionsV1) Check() error {
++	if libkb.IsMinimalistBuild && !r.Peek {
++		return errors.New("minimalist reads require peek:true; use mark_guarded to mark read")
++	}
+ 	return checkChannelConv(methodRead, r.Channel, r.ConversationID)
+ }
+ 
+@@ -374,12 +390,22 @@ func (o setStatusOptionsV1) Check() error {
+ }
+ 
+ type markOptionsV1 struct {
+-	Channel        ChatChannel
+-	ConversationID chat1.ConvIDStr `json:"conversation_id"`
+-	MessageID      chat1.MessageID `json:"message_id"`
++	ExpectedAccount string `json:"expected_account"`
++	Channel         ChatChannel
++	ConversationID  chat1.ConvIDStr `json:"conversation_id"`
++	MessageID       chat1.MessageID `json:"message_id"`
+ }
+ 
+ func (o markOptionsV1) Check() error {
++	if libkb.IsMinimalistBuild {
++		n := libkb.NewNormalizedUsername(o.ExpectedAccount)
++		if !n.IsValid() || n.String() != o.ExpectedAccount {
++			return libkb.ErrMinimalistAccountChanged
++		}
++		if o.ConversationID == "" {
++			return errors.New("minimalist mutation requires conversation_id")
++		}
++	}
+ 	return checkChannelConv(methodMark, o.Channel, o.ConversationID)
+ }
+ 
+@@ -439,10 +465,17 @@ func (o searchRegexpOptionsV1) Check() error {
+ }
+ 
+ type newConvOptionsV1 struct {
+-	Channel ChatChannel
++	ExpectedAccount string `json:"expected_account"`
++	Channel         ChatChannel
+ }
+ 
+ func (o newConvOptionsV1) Check() error {
++	if libkb.IsMinimalistBuild {
++		n := libkb.NewNormalizedUsername(o.ExpectedAccount)
++		if !n.IsValid() || n.String() != o.ExpectedAccount {
++			return libkb.ErrMinimalistAccountChanged
++		}
++	}
+ 	if err := checkChannelConv(methodNewConv, o.Channel, ""); err != nil {
+ 		return err
+ 	}
+@@ -466,11 +499,21 @@ func (o listConvsOnNameOptionsV1) Check() error {
+ }
+ 
+ type joinOptionsV1 struct {
+-	Channel        ChatChannel
+-	ConversationID chat1.ConvIDStr `json:"conversation_id"`
++	ExpectedAccount string `json:"expected_account"`
++	Channel         ChatChannel
++	ConversationID  chat1.ConvIDStr `json:"conversation_id"`
+ }
+ 
+ func (o joinOptionsV1) Check() error {
++	if libkb.IsMinimalistBuild {
++		n := libkb.NewNormalizedUsername(o.ExpectedAccount)
++		if !n.IsValid() || n.String() != o.ExpectedAccount {
++			return libkb.ErrMinimalistAccountChanged
++		}
++		if o.ConversationID == "" {
++			return errors.New("minimalist mutation requires conversation_id")
++		}
++	}
+ 	if err := checkChannelConv(methodNewConv, o.Channel, o.ConversationID); err != nil {
+ 		return err
+ 	}
 diff --git a/go/client/chat_api_version_handler.go b/go/client/chat_api_version_handler.go
-index e6545a6bccf6a58862845b21902d0f1d4069067c..9911b76ce5fc4f67206863f7161411b38c56f2a6 100644
+index e6545a6..00690b7 100644
 --- a/go/client/chat_api_version_handler.go
 +++ b/go/client/chat_api_version_handler.go
 @@ -5,6 +5,8 @@ package client
@@ -1506,13 +1719,21 @@ index e6545a6bccf6a58862845b21902d0f1d4069067c..9911b76ce5fc4f67206863f7161411b3
  	"io"
  )
  
-@@ -28,6 +30,13 @@ func (d *ChatAPIVersionHandler) handle(ctx context.Context, c Call, w io.Writer)
+@@ -28,6 +30,21 @@ func (d *ChatAPIVersionHandler) handle(ctx context.Context, c Call, w io.Writer)
  }
  
  func (d *ChatAPIVersionHandler) handleV1(ctx context.Context, c Call, w io.Writer) error {
 +	if libkb.IsMinimalistBuild {
 +		switch c.Method {
-+		case "list", "read", "send", "newconv", "listconvsonname", "join", "mark", "getunfurlsettings", "setunfurlsettings":
++		case "list", "read", "listconvsonname", "getunfurlsettings", "setunfurlsettings":
++		case "send_guarded":
++			c.Method = methodSend
++		case "newconv_guarded":
++			c.Method = methodNewConv
++		case "join_guarded":
++			c.Method = methodJoin
++		case "mark_guarded":
++			c.Method = methodMark
 +		default:
 +			return errors.New("method disabled in minimalist build")
 +		}
@@ -1520,8 +1741,103 @@ index e6545a6bccf6a58862845b21902d0f1d4069067c..9911b76ce5fc4f67206863f7161411b3
  	switch c.Method {
  	case methodList:
  		return d.handler.ListV1(ctx, c, w)
+diff --git a/go/client/chat_svc_handler.go b/go/client/chat_svc_handler.go
+index d80f089..f88e722 100644
+--- a/go/client/chat_svc_handler.go
++++ b/go/client/chat_svc_handler.go
+@@ -154,7 +154,12 @@ func (c *chatServiceHandler) JoinV1(ctx context.Context, opts joinOptionsV1) Rep
+ 	if err != nil {
+ 		return c.errReply(err)
+ 	}
+-	res, err := client.JoinConversationByIDLocal(ctx, convID)
++	var res chat1.JoinLeaveConversationLocalRes
++	if libkb.IsMinimalistBuild {
++		res, err = client.MinimalistJoinConversationByIDLocal(ctx, chat1.MinimalistJoinConversationByIDLocalArg{ExpectedAccount: opts.ExpectedAccount, ConversationID: convID})
++	} else {
++		res, err = client.JoinConversationByIDLocal(ctx, convID)
++	}
+ 	if err != nil {
+ 		return c.errReply(err)
+ 	}
+@@ -735,6 +740,7 @@ func (c *chatServiceHandler) SendV1(ctx context.Context, opts sendOptionsV1, cha
+ 		body:              chat1.NewMessageBodyWithText(chat1.MessageText{Body: opts.Message.Body}),
+ 		mtype:             chat1.MessageType_TEXT,
+ 		response:          "message sent",
++		expectedAccount:   opts.ExpectedAccount,
+ 		nonblock:          opts.Nonblock,
+ 		ephemeralLifetime: opts.EphemeralLifetime,
+ 		replyTo:           opts.ReplyTo,
+@@ -1075,7 +1081,12 @@ func (c *chatServiceHandler) MarkV1(ctx context.Context, opts markOptionsV1) Rep
+ 		MsgID:          &opts.MessageID,
+ 	}
+ 
+-	res, err := client.MarkAsReadLocal(ctx, arg)
++	var res chat1.MarkAsReadLocalRes
++	if libkb.IsMinimalistBuild {
++		res, err = client.MinimalistMarkAsReadLocal(ctx, chat1.MinimalistMarkAsReadLocalArg{ExpectedAccount: opts.ExpectedAccount, Arg: arg})
++	} else {
++		res, err = client.MarkAsReadLocal(ctx, arg)
++	}
+ 	if err != nil {
+ 		return c.errReply(err)
+ 	}
+@@ -1235,14 +1246,20 @@ func (c *chatServiceHandler) NewConvV1(ctx context.Context, opts newConvOptionsV
+ 		topicName = new(string)
+ 		*topicName = opts.Channel.TopicName
+ 	}
+-	res, err := client.NewConversationLocal(ctx, chat1.NewConversationLocalArg{
++	newArg := chat1.NewConversationLocalArg{
+ 		TlfName:          opts.Channel.Name,
+ 		TopicType:        topicType,
+ 		TopicName:        topicName,
+ 		TlfVisibility:    vis,
+ 		MembersType:      opts.Channel.GetMembersType(c.G().GetEnv()),
+ 		IdentifyBehavior: keybase1.TLFIdentifyBehavior_CHAT_CLI,
+-	})
++	}
++	var res chat1.NewConversationLocalRes
++	if libkb.IsMinimalistBuild {
++		res, err = client.MinimalistNewConversationLocal(ctx, chat1.MinimalistNewConversationLocalArg{ExpectedAccount: opts.ExpectedAccount, Arg: newArg})
++	} else {
++		res, err = client.NewConversationLocal(ctx, newArg)
++	}
+ 	if err != nil {
+ 		return c.errReply(err)
+ 	}
+@@ -1255,6 +1272,7 @@ func (c *chatServiceHandler) NewConvV1(ctx context.Context, opts newConvOptionsV
+ }
+ 
+ type sendArgV1 struct {
++	expectedAccount string
+ 	// convQuery  chat1.GetInboxLocalQuery
+ 	conversationID    chat1.ConversationID
+ 	channel           ChatChannel
+@@ -1321,7 +1339,12 @@ func (c *chatServiceHandler) sendV1(ctx context.Context, arg sendArgV1, chatUI c
+ 		rl = append(rl, plres.RateLimits...)
+ 		idFails = plres.IdentifyFailures
+ 	} else {
+-		plres, err := client.PostLocal(ctx, postArg)
++		var plres chat1.PostLocalRes
++		if libkb.IsMinimalistBuild {
++			plres, err = client.MinimalistPostLocal(ctx, chat1.MinimalistPostLocalArg{ExpectedAccount: arg.expectedAccount, Arg: postArg})
++		} else {
++			plres, err = client.PostLocal(ctx, postArg)
++		}
+ 		if err != nil {
+ 			return c.errReply(err)
+ 		}
+@@ -1482,6 +1505,9 @@ func (c *chatServiceHandler) makePostHeader(ctx context.Context, arg sendArgV1,
+ 	var visibility keybase1.TLFVisibility
+ 	switch len(existing) {
+ 	case 0:
++		if libkb.IsMinimalistBuild {
++			return nil, errors.New("minimalist send requires an existing conversation")
++		}
+ 		visibility = keybase1.TLFVisibility_PRIVATE
+ 		if arg.channel.Public {
+ 			visibility = keybase1.TLFVisibility_PUBLIC
 diff --git a/go/client/cmd_chat.go b/go/client/cmd_chat.go
-index 205f9e23cdb7b71720ce86e71d2760c77754a8fe..bf045abd4598e12bf7137db7e64d477e2b43bd80 100644
+index 205f9e2..bf045ab 100644
 --- a/go/client/cmd_chat.go
 +++ b/go/client/cmd_chat.go
 @@ -12,6 +12,9 @@ import (
@@ -1535,7 +1851,7 @@ index 205f9e23cdb7b71720ce86e71d2760c77754a8fe..bf045abd4598e12bf7137db7e64d477e
  		newCmdChatAddToChannel(cl, g),
  		newCmdChatRemoveFromChannel(cl, g),
 diff --git a/go/client/commands_common.go b/go/client/commands_common.go
-index 04b40e507ca5e9ac21b4dcc3ef6db164f1b2487b..90d737430eaf29dccee39c8f23c5bbb1dca95f60 100644
+index 04b40e5..90d7374 100644
 --- a/go/client/commands_common.go
 +++ b/go/client/commands_common.go
 @@ -13,6 +13,12 @@ import (
@@ -1553,10 +1869,10 @@ index 04b40e507ca5e9ac21b4dcc3ef6db164f1b2487b..90d737430eaf29dccee39c8f23c5bbb1
  		NewCmdAPICall(cl, g),
 diff --git a/go/client/minimalist_test.go b/go/client/minimalist_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..ca95fdf5dcb101fb86e3196f69fca3968a9bc1fb
+index 0000000..85afb6f
 --- /dev/null
 +++ b/go/client/minimalist_test.go
-@@ -0,0 +1,53 @@
+@@ -0,0 +1,91 @@
 +//go:build minimalist
 +
 +package client
@@ -1604,14 +1920,52 @@ index 0000000000000000000000000000000000000000..ca95fdf5dcb101fb86e3196f69fca396
 +
 +func TestMinimalistAPIDeniesExtraFeaturesBeforeHandler(t *testing.T) {
 +	handler := ChatAPIVersionHandler{}
-+	for _, method := range []string{"attach", "download", "reaction", "emojiadd", "loadflip", "advertisecommands", "searchinbox", "delete", "unknown"} {
++	for _, method := range []string{"send", "newconv", "join", "mark", "attach", "download", "reaction", "emojiadd", "loadflip", "advertisecommands", "searchinbox", "delete", "unknown"} {
 +		if err := handler.handleV1(context.Background(), Call{Method: method}, io.Discard); err == nil {
 +			t.Fatalf("disabled API method reached handler: %s", method)
 +		}
 +	}
 +}
++
++func TestMinimalistGuardedAPINamesAndRequiredAccount(t *testing.T) {
++	tracker := &handlerTracker{}
++	handler := NewChatAPIVersionHandler(tracker)
++	for _, method := range []string{"send_guarded", "newconv_guarded", "join_guarded", "mark_guarded"} {
++		if err := handler.handleV1(context.Background(), Call{Method: method}, io.Discard); err != nil {
++			t.Fatalf("guarded API was not routed: %s: %v", method, err)
++		}
++	}
++	if tracker.sendV1 != 1 || tracker.newConvV1 != 1 || tracker.joinV1 != 1 || tracker.markV1 != 1 {
++		t.Fatal("guarded API routed to wrong operation")
++	}
++	for _, expected := range []string{"", "ALICE", "alice\n"} {
++		for _, err := range []error{
++			(sendOptionsV1{ExpectedAccount: expected}).Check(),
++			(newConvOptionsV1{ExpectedAccount: expected}).Check(),
++			(joinOptionsV1{ExpectedAccount: expected}).Check(),
++			(markOptionsV1{ExpectedAccount: expected}).Check(),
++		} {
++			if err != libkb.ErrMinimalistAccountChanged {
++				t.Fatal("invalid expected account accepted")
++			}
++		}
++	}
++	// Requiring an ID prevents helper resolution from creating a conversation
++	// before the guarded post/join/mark RPC is reached.
++	if (sendOptionsV1{ExpectedAccount: "alice"}).Check() == nil ||
++		(joinOptionsV1{ExpectedAccount: "alice"}).Check() == nil ||
++		(markOptionsV1{ExpectedAccount: "alice"}).Check() == nil {
++		t.Fatal("mutation accepted missing conversation ID")
++	}
++}
++
++func TestMinimalistReadCannotMarkWithoutAccountGuard(t *testing.T) {
++	if (readOptionsV1{}).Check() == nil {
++		t.Fatal("read accepted implicit read-mark mutation")
++	}
++}
 diff --git a/go/client/provision_ui.go b/go/client/provision_ui.go
-index 1be11bc82190b7b303078655ff95268a9da99b0a..192a02369b6ab6b8beffb97f83f49079f130b59f 100644
+index 1be11bc..192a023 100644
 --- a/go/client/provision_ui.go
 +++ b/go/client/provision_ui.go
 @@ -208,17 +208,19 @@ func (p ProvisionUI) DisplayAndPromptSecret(ctx context.Context, arg keybase1.Di
@@ -1654,8 +2008,172 @@ index 1be11bc82190b7b303078655ff95268a9da99b0a..192a02369b6ab6b8beffb97f83f49079
  			encodings, err := qrcode.Encode([]byte(arg.Phrase))
  			// ignoring any of these errors...phrase above will suffice.
  			if err == nil {
+diff --git a/go/go.mod b/go/go.mod
+index 986500d..d93be70 100644
+--- a/go/go.mod
++++ b/go/go.mod
+@@ -1,8 +1,6 @@
+ module github.com/keybase/client/go
+ 
+-go 1.25.0
+-
+-toolchain go1.25.5
++go 1.26.0
+ 
+ require (
+ 	bazil.org/fuse v0.0.0-20200424023519-3c101025617f
+@@ -15,7 +13,7 @@ require (
+ 	// for bbolt at the bottom of this go.mod
+ 	github.com/blevesearch/bleve v0.8.2-0.20191030071327-189ee421f71e
+ 	github.com/btcsuite/btcutil v0.0.0-20180706230648-ab6388e0c60a
+-	github.com/buger/jsonparser v1.1.1
++	github.com/buger/jsonparser v1.1.2
+ 	github.com/coreos/go-systemd v0.0.0-20190620071333-e64a0ec8b42a
+ 	github.com/davecgh/go-spew v1.1.1
+ 	github.com/deckarep/golang-set v1.7.2-0.20180927150649-699df6a3acf6
+@@ -33,7 +31,7 @@ require (
+ 	github.com/keybase/cli v1.2.1-0.20191217150554-9323fd7ddfab
+ 	github.com/keybase/clockwork v0.1.1-0.20161209210251-976f45f4a979
+ 	github.com/keybase/go-codec v0.0.0-20180928230036-164397562123
+-	github.com/keybase/go-crypto v0.0.0-20200123153347-de78d2cb44f4
++	github.com/keybase/go-crypto v0.0.0-20261026170941-0bdff31fd453
+ 	github.com/keybase/go-framed-msgpack-rpc v0.0.0-20260106202536-6fa26d73bebe
+ 	github.com/keybase/go-jsonw v0.0.0-20200325173637-df90f282c233
+ 	github.com/keybase/go-kext v0.0.0-20251211195321-cdcb1aed632b
+@@ -71,13 +69,13 @@ require (
+ 	github.com/urfave/cli v1.22.1
+ 	github.com/vividcortex/ewma v1.1.2-0.20170804035156-43880d236f69
+ 	go.uber.org/zap v1.24.0
+-	golang.org/x/crypto v0.52.0
++	golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2
+ 	golang.org/x/image v0.38.0
+ 	golang.org/x/mobile v0.0.0-20251209145715-2553ed8ce294 // indirect
+-	golang.org/x/net v0.55.0
+-	golang.org/x/sync v0.20.0
+-	golang.org/x/sys v0.45.0
+-	golang.org/x/text v0.37.0
++	golang.org/x/net v0.62.0
++	golang.org/x/sync v0.24.0
++	golang.org/x/sys v0.49.0
++	golang.org/x/text v0.43.0
+ 	golang.org/x/time v0.14.0
+ 	gopkg.in/src-d/go-billy.v4 v4.3.2
+ 	gopkg.in/src-d/go-git.v4 v4.13.1
+@@ -182,9 +180,9 @@ require (
+ 	go.uber.org/atomic v1.7.0 // indirect
+ 	go.uber.org/multierr v1.6.0 // indirect
+ 	go4.org v0.0.0-20161118210015-09d86de304dc // indirect
+-	golang.org/x/mod v0.35.0 // indirect
+-	golang.org/x/telemetry v0.0.0-20260409153401-be6f6cb8b1fa // indirect
+-	golang.org/x/tools v0.44.0 // indirect
++	golang.org/x/mod v0.41.0 // indirect
++	golang.org/x/telemetry v0.0.0-20260924152758-ed294f943157 // indirect
++	golang.org/x/tools v0.51.0 // indirect
+ 	golang.org/x/vuln v1.1.4 // indirect
+ 	google.golang.org/appengine v1.6.8 // indirect
+ 	google.golang.org/protobuf v1.36.11 // indirect
+diff --git a/go/go.sum b/go/go.sum
+index 727fc48..6d4875a 100644
+--- a/go/go.sum
++++ b/go/go.sum
+@@ -94,6 +94,8 @@ github.com/btcsuite/btcutil v0.0.0-20180706230648-ab6388e0c60a h1:RQMUrEILyYJEoA
+ github.com/btcsuite/btcutil v0.0.0-20180706230648-ab6388e0c60a/go.mod h1:+5NJ2+qvTyV9exUAL/rxXi3DcLg2Ts+ymUAY5y4NvMg=
+ github.com/buger/jsonparser v1.1.1 h1:2PnMjfWD7wBILjqQbt530v576A/cAbQvEW9gGIpYMUs=
+ github.com/buger/jsonparser v1.1.1/go.mod h1:6RYKKt7H4d4+iWqouImQ9R2FZql3VbhNgx27UK13J/0=
++github.com/buger/jsonparser v1.1.2 h1:frqHqw7otoVbk5M8LlE/L7HTnIq2v9RX6EJ48i9AxJk=
++github.com/buger/jsonparser v1.1.2/go.mod h1:6RYKKt7H4d4+iWqouImQ9R2FZql3VbhNgx27UK13J/0=
+ github.com/chzyer/logex v1.1.10/go.mod h1:+Ywpsq7O8HXn0nuIou7OrIPyXbp3wmkHB+jjWRnGsAI=
+ github.com/chzyer/readline v0.0.0-20180603132655-2972be24d48e/go.mod h1:nSuG5e5PlCu98SY8svDHJxuZscDgtXS6KTTbou5AhLI=
+ github.com/chzyer/test v0.0.0-20180213035817-a1ea475d72b1/go.mod h1:Q3SI9o4m/ZMnBNeIyt5eFwwo7qiLfzFZmjNmxjkiQlU=
+@@ -261,6 +263,8 @@ github.com/keybase/go-codec v0.0.0-20180928230036-164397562123 h1:yg56lYPqh9suJe
+ github.com/keybase/go-codec v0.0.0-20180928230036-164397562123/go.mod h1:r/eVVWCngg6TsFV/3HuS9sWhDkAzGG8mXhiuYA+Z/20=
+ github.com/keybase/go-crypto v0.0.0-20200123153347-de78d2cb44f4 h1:cTxwSmnaqLoo+4tLukHoB9iqHOu3LmLhRmgUxZo6Vp4=
+ github.com/keybase/go-crypto v0.0.0-20200123153347-de78d2cb44f4/go.mod h1:ghbZscTyKdM07+Fw3KSi0hcJm+AlEUWj8QLlPtijN/M=
++github.com/keybase/go-crypto v0.0.0-20261026170941-0bdff31fd453 h1:LU6oXQ1hBn7cwi5QGO5qpcpF+A5l3+aDEAIB6DPvBNo=
++github.com/keybase/go-crypto v0.0.0-20261026170941-0bdff31fd453/go.mod h1:WMg8/YpANalbVFR+QNS2cRzlhe2mr281YM6l2Oel/Zo=
+ github.com/keybase/go-framed-msgpack-rpc v0.0.0-20260106202536-6fa26d73bebe h1:mRTYEeU5q0A50JOD96wiEoMa5PV4pgxXUY0wfyZtkYA=
+ github.com/keybase/go-framed-msgpack-rpc v0.0.0-20260106202536-6fa26d73bebe/go.mod h1:igAKryvRYOzFLczzsJayMErJr76ZljHMsiaib9DW2Y8=
+ github.com/keybase/go-git v4.0.0-rc9.0.20190209005256-3a78daa8ce8e+incompatible h1:vGk0ZpLiX9X58raUx86zSlmvmJmEEoUBz/Wr0aIYHIs=
+@@ -530,6 +534,10 @@ golang.org/x/crypto v0.31.0/go.mod h1:kDsLvtWBEx7MV9tJOj9bnXsPbxwJQ6csT/x4KIN4Ss
+ golang.org/x/crypto v0.32.0/go.mod h1:ZnnJkOaASj8g0AjIduWNlq2NRxL0PlBrbKVyZ6V/Ugc=
+ golang.org/x/crypto v0.52.0 h1:RMs7fP2rXdep0CftQlK8Uf+kibLm7qkCcradZWYz988=
+ golang.org/x/crypto v0.52.0/go.mod h1:1QgfPxDqh0T2M/elOJtp9RvuR95kVjir0e6/BvEmGbc=
++golang.org/x/crypto v0.58.0 h1:COkYLr4k7nDI4r6QtMML2AfzeIswWHAJthLS6K/M/54=
++golang.org/x/crypto v0.58.0/go.mod h1:Xh+kl5A+M0gMiWDytH2Hhr5Z7WbNCpv/eB/EFgfSk+w=
++golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2 h1:zGDaB+/Mus2mScKvZ23k+W9NAUbP56sNM9SptgvWI5A=
++golang.org/x/crypto v0.58.1-0.20261009181718-2f1f834330b2/go.mod h1:Xh+kl5A+M0gMiWDytH2Hhr5Z7WbNCpv/eB/EFgfSk+w=
+ golang.org/x/image v0.38.0 h1:5l+q+Y9JDC7mBOMjo4/aPhMDcxEptsX+Tt3GgRQRPuE=
+ golang.org/x/image v0.38.0/go.mod h1:/3f6vaXC+6CEanU4KJxbcUZyEePbyKbaLoDOe4ehFYY=
+ golang.org/x/mobile v0.0.0-20251209145715-2553ed8ce294 h1:Cr6kbEvA6nqvdHynE4CtVKlqpZB9dS1Jva/6IsHA19g=
+@@ -543,6 +551,8 @@ golang.org/x/mod v0.15.0/go.mod h1:hTbmBsO62+eylJbnUtE2MGJUyE7QWk4xUqPFrRgJ+7c=
+ golang.org/x/mod v0.17.0/go.mod h1:hTbmBsO62+eylJbnUtE2MGJUyE7QWk4xUqPFrRgJ+7c=
+ golang.org/x/mod v0.35.0 h1:Ww1D637e6Pg+Zb2KrWfHQUnH2dQRLBQyAtpr/haaJeM=
+ golang.org/x/mod v0.35.0/go.mod h1:+GwiRhIInF8wPm+4AoT6L0FA1QWAad3OMdTRx4tFYlU=
++golang.org/x/mod v0.41.0 h1:qJmnOUb4YB+FsEuM3HcWucdZASCPGhsX6uljO6pog0c=
++golang.org/x/mod v0.41.0/go.mod h1:Ek9pY8RKWXwsWvd3rQiHYtMqkjSUV+s1Rj7j4H5Ur6o=
+ golang.org/x/net v0.0.0-20180906233101-161cd47e91fd/go.mod h1:mL1N/T3taQHkDXs73rZJwtUhF3w3ftmwwsq0BUmARs4=
+ golang.org/x/net v0.0.0-20181220203305-927f97764cc3/go.mod h1:mL1N/T3taQHkDXs73rZJwtUhF3w3ftmwwsq0BUmARs4=
+ golang.org/x/net v0.0.0-20190311183353-d8887717615a/go.mod h1:t9HGtf8HONx5eT2rtn7q6eTqICYqUVnKs3thJo3Qplg=
+@@ -567,6 +577,8 @@ golang.org/x/net v0.33.0/go.mod h1:HXLR5J+9DxmrqMwG9qjGCxZ+zKXxBru04zlTvWlWuN4=
+ golang.org/x/net v0.34.0/go.mod h1:di0qlW3YNM5oh6GqDGQr92MyTozJPmybPK4Ev/Gm31k=
+ golang.org/x/net v0.55.0 h1:bcvxaJn3e1U6InsFWt1JUq1aSjnRxLzT2rtD2KfkDF8=
+ golang.org/x/net v0.55.0/go.mod h1:L5U2KuzuOe1lY7Z+aWVIKK6qEeJXnXV9yzGA+WCHJww=
++golang.org/x/net v0.62.0 h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=
++golang.org/x/net v0.62.0/go.mod h1:WgDCOTH8iwtB66T4/GfI94AHo/hhdb7Hah9NDseQfiI=
+ golang.org/x/sync v0.0.0-20180314180146-1d60e4601c6f/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.0.0-20190423024810-112230192c58/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+ golang.org/x/sync v0.0.0-20201020160332-67f06af15bc9/go.mod h1:RxMgew5VJxzue5/jJTE5uejpjVlOe/izrB70Jof72aM=
+@@ -579,6 +591,8 @@ golang.org/x/sync v0.7.0/go.mod h1:Czt+wKu1gCyEFDUtn0jG5QVvpJ6rzVqr5aXyt9drQfk=
+ golang.org/x/sync v0.10.0/go.mod h1:Czt+wKu1gCyEFDUtn0jG5QVvpJ6rzVqr5aXyt9drQfk=
+ golang.org/x/sync v0.20.0 h1:e0PTpb7pjO8GAtTs2dQ6jYa5BWYlMuX047Dco/pItO4=
+ golang.org/x/sync v0.20.0/go.mod h1:9xrNwdLfx4jkKbNva9FpL6vEN7evnE43NNNJQ2LF3+0=
++golang.org/x/sync v0.24.0 h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA=
++golang.org/x/sync v0.24.0/go.mod h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=
+ golang.org/x/sys v0.0.0-20180909124046-d0be0721c37e/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
+ golang.org/x/sys v0.0.0-20181205085412-a5c9d58dba9a/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
+ golang.org/x/sys v0.0.0-20181221143128-b4a75ba826a6/go.mod h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=
+@@ -616,9 +630,13 @@ golang.org/x/sys v0.28.0/go.mod h1:/VUhepiaJMQUp4+oa/7Zr1D23ma6VTLIYjOOTFZPUcA=
+ golang.org/x/sys v0.29.0/go.mod h1:/VUhepiaJMQUp4+oa/7Zr1D23ma6VTLIYjOOTFZPUcA=
+ golang.org/x/sys v0.45.0 h1:dO4czNzziLiiXplLQgBCEpCvXQ3dnkn0SdaZSYdQ+FY=
+ golang.org/x/sys v0.45.0/go.mod h1:4GL1E5IUh+htKOUEOaiffhrAeqysfVGipDYzABqnCmw=
++golang.org/x/sys v0.49.0 h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=
++golang.org/x/sys v0.49.0/go.mod h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=
+ golang.org/x/telemetry v0.0.0-20240228155512-f48c80bd79b2/go.mod h1:TeRTkGYfJXctD9OcfyVLyj2J3IxLnKwHJR8f4D8a3YE=
+ golang.org/x/telemetry v0.0.0-20260409153401-be6f6cb8b1fa h1:efT73AJZfAAUV7SOip6pWGkwJDzIGiKBZGVzHYa+ve4=
+ golang.org/x/telemetry v0.0.0-20260409153401-be6f6cb8b1fa/go.mod h1:kHjTxDEnAu6/Nl9lDkzjWpR+bmKfxeiRuSDlsMb70gE=
++golang.org/x/telemetry v0.0.0-20260924152758-ed294f943157 h1:DftxASHKl6JolFPqoN+2WrFO53JvkHwRXvFqf8gsivA=
++golang.org/x/telemetry v0.0.0-20260924152758-ed294f943157/go.mod h1:i+ivNqjDnTF3WTElsdk5g9V5DTSBYgdNo7xTU9SDwYA=
+ golang.org/x/term v0.0.0-20201126162022-7de9c90e9dd1/go.mod h1:bj7SfCRtBDWHUb9snDiAeCFNEtKQo2Wmx5Cou7ajbmo=
+ golang.org/x/term v0.0.0-20210927222741-03fcf44c2211/go.mod h1:jbD1KX2456YbFQfuXm/mYQcufACuNUgVhRMnK/tPxf8=
+ golang.org/x/term v0.5.0/go.mod h1:jMB1sMXY+tzblOD4FWmEbocvup2/aLOaQEp7JmGp78k=
+@@ -630,6 +648,7 @@ golang.org/x/term v0.27.0/go.mod h1:iMsnZpn0cago0GOrHO2+Y7u7JPn5AylBrcoWkElMTSM=
+ golang.org/x/term v0.28.0/go.mod h1:Sw/lC2IAUZ92udQNf3WodGtn4k/XoLyZoh8v/8uiwek=
+ golang.org/x/term v0.43.0 h1:S4RLU2sB31O/NCl+zFN9Aru9A/Cq2aqKpTZJ6B+DwT4=
+ golang.org/x/term v0.43.0/go.mod h1:lrhlHNdQJHO+1qVYiHfFKVuVioJIheAc3fBSMFYEIsk=
++golang.org/x/term v0.47.0 h1:cpyOwQkr2Nzxe2p6KnrTG7Ei2wtzjsuSjhpXXepZ/BM=
+ golang.org/x/text v0.3.0/go.mod h1:NqM8EUOU14njkJ3fqMW+pc6Ldnwhi/IjpwHt7yyuwOQ=
+ golang.org/x/text v0.3.2/go.mod h1:bEr9sfX3Q8Zfm5fL9x+3itogRgK3+ptLWKqgva+5dAk=
+ golang.org/x/text v0.3.3/go.mod h1:5Zoc/QRtKVWzQhOtBMvqHzDpF6irO9z98xDceosuGiQ=
+@@ -644,6 +663,8 @@ golang.org/x/text v0.15.0/go.mod h1:18ZOQIKpY8NJVqYksKHtTdi31H5itFRjB5/qKTNYzSU=
+ golang.org/x/text v0.21.0/go.mod h1:4IBbMaMmOPCJ8SecivzSH54+73PCFmPWxNTLm+vZkEQ=
+ golang.org/x/text v0.37.0 h1:Cqjiwd9eSg8e0QAkyCaQTNHFIIzWtidPahFWR83rTrc=
+ golang.org/x/text v0.37.0/go.mod h1:a5sjxXGs9hsn/AJVwuElvCAo9v8QYLzvavO5z2PiM38=
++golang.org/x/text v0.43.0 h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=
++golang.org/x/text v0.43.0/go.mod h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=
+ golang.org/x/time v0.14.0 h1:MRx4UaLrDotUKUdCIqzPC48t1Y9hANFKIRpNx+Te8PI=
+ golang.org/x/time v0.14.0/go.mod h1:eL/Oa2bBBK0TkX57Fyni+NgnyQQN4LitPmob2Hjnqw4=
+ golang.org/x/tools v0.0.0-20180917221912-90fa682c2a6e/go.mod h1:n7NCudcB/nEzxVGmLbDWY5pfWTLqBcC2KZ6jyYvM4mQ=
+@@ -659,6 +680,8 @@ golang.org/x/tools v0.13.0/go.mod h1:HvlwmtVNQAhOuCjW7xxvovg8wbNq7LwfXh/k7wXUl58
+ golang.org/x/tools v0.21.1-0.20240508182429-e35e4ccd0d2d/go.mod h1:aiJjzUbINMkxbQROHiO6hDPo2LHcIPhhQsa9DLh0yGk=
+ golang.org/x/tools v0.44.0 h1:UP4ajHPIcuMjT1GqzDWRlalUEoY+uzoZKnhOjbIPD2c=
+ golang.org/x/tools v0.44.0/go.mod h1:KA0AfVErSdxRZIsOVipbv3rQhVXTnlU6UhKxHd1seDI=
++golang.org/x/tools v0.51.0 h1:k4Xc/1Om9jwkBJBo4NVLMSARBoWtK10mx+W5BnXCeAI=
++golang.org/x/tools v0.51.0/go.mod h1:9eEncMayCV6zRMGhR5eZEC2iBx98qWcF1HZ9Z7wJOoA=
+ golang.org/x/tools/go/expect v0.1.1-deprecated h1:jpBZDwmgPhXsKZC6WhL20P4b/wmnpsEAGHaNy0n/rJM=
+ golang.org/x/tools/go/expect v0.1.1-deprecated/go.mod h1:eihoPOH+FgIqa3FpoTwguz/bVUSGBlGQU67vpBeOrBY=
+ golang.org/x/tools/go/packages/packagestest v0.1.1-deprecated h1:1h2MnaIAIXISqTFKdENegdpAgUXz6NrPEsbIeWaBRvM=
 diff --git a/go/keybase/main.go b/go/keybase/main.go
-index 1bc9f44661bf9db1573af1b88a0a67931c942bab..60d0172a3c168f1bc22ed79f53af9315eedd8e26 100644
+index 1bc9f44..60d0172 100644
 --- a/go/keybase/main.go
 +++ b/go/keybase/main.go
 @@ -32,6 +32,10 @@ var cmd libcmdline.Command
@@ -1670,7 +2188,7 @@ index 1bc9f44661bf9db1573af1b88a0a67931c942bab..60d0172a3c168f1bc22ed79f53af9315
  		fmt.Printf("%s\n", libkb.VersionString())
  		return true
 diff --git a/go/libkb/env.go b/go/libkb/env.go
-index bf9ce81010a9d5a93eb5757c2bbaa77beeff6af9..8f49a15af47cb2ca46be0c4a64b60e8011f01cb6 100644
+index bf9ce81..8f49a15 100644
 --- a/go/libkb/env.go
 +++ b/go/libkb/env.go
 @@ -1763,6 +1763,9 @@ func (e *Env) GetStoredSecretServiceBaseName() string {
@@ -1684,7 +2202,7 @@ index bf9ce81010a9d5a93eb5757c2bbaa77beeff6af9..8f49a15af47cb2ca46be0c4a64b60e80
  		// Append DevelName so that tests won't clobber each
  		// other's keychain entries on shutdown.
 diff --git a/go/libkb/home.go b/go/libkb/home.go
-index b23d03613b877c6c486a97b24e14429f1e0df225..e22a0ea5c4940b978b504cc8b653c8b85f66f7c9 100644
+index b23d036..e22a0ea 100644
 --- a/go/libkb/home.go
 +++ b/go/libkb/home.go
 @@ -409,6 +409,9 @@ func (w Win32) MobileSharedHome(emptyOk bool) string {
@@ -1697,9 +2215,143 @@ index b23d03613b877c6c486a97b24e14429f1e0df225..e22a0ea5c4940b978b504cc8b653c8b8
  	base := Base{appName, getHomeFromCmd, getHomeFromConfig, getMobileSharedHome, getRunMode, getLog, getenv}
  	switch runtimeGroup(osname) {
  	case keybase1.RuntimeGroup_WINDOWSLIKE:
+diff --git a/go/libkb/minimalist_account.go b/go/libkb/minimalist_account.go
+new file mode 100644
+index 0000000..d7b8a9e
+--- /dev/null
++++ b/go/libkb/minimalist_account.go
+@@ -0,0 +1,28 @@
++package libkb
++
++import "errors"
++
++var ErrMinimalistAccountChanged = errors.New("minimalist operation requires the expected active account; refresh and retry")
++
++// AcquireMinimalistAccount binds a complete mutation to the account selected by
++// the caller. The returned release MUST be deferred across the operation. This
++// is the same lock used by official login, logout and active-device switches.
++// Check cancellation after waiting, before any handler side effects occur.
++func (m MetaContext) AcquireMinimalistAccount(expected string) (release func(), err error) {
++	name := NewNormalizedUsername(expected)
++	if !IsMinimalistBuild || !name.IsValid() || name.String() != expected {
++		return nil, ErrMinimalistAccountChanged
++	}
++	release = m.G().switchUserMu.Acquire(m, "minimalist account-bound operation")
++	fail := func(err error) (func(), error) { release(); return nil, err }
++	if err := m.Ctx().Err(); err != nil {
++		return fail(err)
++	}
++	active := m.G().ActiveDevice
++	if !active.Valid() || active.Username(m) != name ||
++		!active.UID().Equal(m.G().Env.GetUID()) || m.G().Env.GetUsername() != name ||
++		!active.IsValidFor(active.UID(), m.G().Env.GetDeviceIDForUID(active.UID())) {
++		return fail(ErrMinimalistAccountChanged)
++	}
++	return release, nil
++}
+diff --git a/go/libkb/minimalist_account_test.go b/go/libkb/minimalist_account_test.go
+new file mode 100644
+index 0000000..9171648
+--- /dev/null
++++ b/go/libkb/minimalist_account_test.go
+@@ -0,0 +1,94 @@
++//go:build minimalist
++
++package libkb
++
++import (
++	"context"
++	"errors"
++	"strings"
++	"testing"
++	"time"
++
++	"github.com/keybase/client/go/protocol/keybase1"
++	"github.com/stretchr/testify/require"
++)
++
++func minimalistSyntheticAccount(t *testing.T) (MetaContext, TestContext) {
++	t.Helper()
++	tc := SetupTest(t, "minimalist-account", 1)
++	m := NewMetaContextBackground(tc.G)
++	uid := keybase1.UID(strings.Repeat("0", 30) + "19")
++	device := keybase1.DeviceID(strings.Repeat("1", 30) + "18")
++	require.NoError(t, tc.G.Env.GetConfigWriter().SetUserConfig(NewUserConfig(uid, "alice", nil, device), true))
++	// These inert keys satisfy the active-device shape only; no operation signs,
++	// sends, reads a Keychain item or contacts a server in these tests.
++	require.NoError(t, tc.G.ActiveDevice.Set(m, keybase1.UserVersion{Uid: uid, EldestSeqno: 1},
++		device, NaclSigningKeyPair{}, NaclDHKeyPair{}, "synthetic", 0, KeychainModeOS))
++	return m, tc
++}
++
++func TestMinimalistAccountGuardRejectsMissingChangedAndIncompleteAccounts(t *testing.T) {
++	m, tc := minimalistSyntheticAccount(t)
++	defer tc.Cleanup()
++	for _, name := range []string{"", "bob", "ALICE", "alice\n"} {
++		release, err := m.AcquireMinimalistAccount(name)
++		require.ErrorIs(t, err, ErrMinimalistAccountChanged)
++		require.Nil(t, release)
++	}
++	release, err := m.AcquireMinimalistAccount("alice")
++	require.NoError(t, err)
++	release()
++	otherDevice := keybase1.DeviceID(strings.Repeat("2", 30) + "18")
++	require.NoError(t, tc.G.Env.GetConfigWriter().SetUserConfig(NewUserConfig(tc.G.ActiveDevice.UID(), "alice", nil, otherDevice), true))
++	release, err = m.AcquireMinimalistAccount("alice")
++	require.ErrorIs(t, err, ErrMinimalistAccountChanged)
++	require.Nil(t, release)
++}
++
++func TestMinimalistAccountGuardExcludesOfficialSwitchUntilMutationFinishes(t *testing.T) {
++	m, tc := minimalistSyntheticAccount(t)
++	defer tc.Cleanup()
++	release, err := m.AcquireMinimalistAccount("alice")
++	require.NoError(t, err)
++	finished := make(chan error, 1)
++	go func() { finished <- m.SwitchUserToActiveDevice("bob", nil) }()
++	select {
++	case err := <-finished:
++		release()
++		t.Fatalf("official account switch completed during guarded operation: %v", err)
++	case <-time.After(50 * time.Millisecond):
++	}
++	release()
++	select {
++	case err := <-finished:
++		require.NoError(t, err)
++	case <-time.After(5 * time.Second):
++		t.Fatal("account switch did not finish after mutation released lock")
++	}
++	_, err = m.AcquireMinimalistAccount("alice")
++	require.ErrorIs(t, err, ErrMinimalistAccountChanged)
++}
++
++func TestMinimalistCancelledAccountWaiterCannotStartMutation(t *testing.T) {
++	m, tc := minimalistSyntheticAccount(t)
++	defer tc.Cleanup()
++	release, err := m.AcquireMinimalistAccount("alice")
++	require.NoError(t, err)
++	ctx, cancel := context.WithCancel(context.Background())
++	finished := make(chan error, 1)
++	go func() {
++		unlock, err := m.WithContext(ctx).AcquireMinimalistAccount("alice")
++		if unlock != nil {
++			unlock()
++		}
++		finished <- err
++	}()
++	cancel()
++	release()
++	select {
++	case err := <-finished:
++		require.True(t, errors.Is(err, context.Canceled))
++	case <-time.After(5 * time.Second):
++		t.Fatal("cancelled account waiter did not finish")
++	}
++}
 diff --git a/go/libkb/minimalist_disabled.go b/go/libkb/minimalist_disabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..b3ef743db09d18f265c9f2dfaf41ced972f218eb
+index 0000000..b3ef743
 --- /dev/null
 +++ b/go/libkb/minimalist_disabled.go
 @@ -0,0 +1,5 @@
@@ -1710,7 +2362,7 @@ index 0000000000000000000000000000000000000000..b3ef743db09d18f265c9f2dfaf41ced9
 +const IsMinimalistBuild = false
 diff --git a/go/libkb/minimalist_enabled.go b/go/libkb/minimalist_enabled.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..da1217d0bcf36bec14a8ba9f2980f39e3543766f
+index 0000000..da1217d
 --- /dev/null
 +++ b/go/libkb/minimalist_enabled.go
 @@ -0,0 +1,6 @@
@@ -1720,9 +2372,60 @@ index 0000000000000000000000000000000000000000..da1217d0bcf36bec14a8ba9f2980f39e
 +
 +// IsMinimalistBuild is a compile-time policy, never a remotely changeable setting.
 +const IsMinimalistBuild = true
+diff --git a/go/libkb/minimalist_sig_test.go b/go/libkb/minimalist_sig_test.go
+new file mode 100644
+index 0000000..4b2fc1d
+--- /dev/null
++++ b/go/libkb/minimalist_sig_test.go
+@@ -0,0 +1,45 @@
++//go:build minimalist
++
++package libkb
++
++import (
++	"bytes"
++	"testing"
++
++	"github.com/keybase/go-crypto/openpgp"
++	pgpErrors "github.com/keybase/go-crypto/openpgp/errors"
++	"github.com/keybase/go-crypto/openpgp/packet"
++	"github.com/stretchr/testify/require"
++)
++
++// The key and payload are synthetic and remain in memory. Exercise both parser
++// entry points with compressed and uncompressed data, without an account/store.
++func TestMinimalistPGPSignatureSizeLimit(t *testing.T) {
++	entity, err := openpgp.NewEntity("synthetic", "", "synthetic@example.invalid", nil)
++	require.NoError(t, err)
++	key := PGPKeyBundle{Entity: entity}
++	for _, algo := range []packet.CompressionAlgo{packet.CompressionNone, packet.CompressionZLIB} {
++		for _, size := range []int{5, int(maxSigMessageSize) + 1024} {
++			payload := bytes.Repeat([]byte{'a'}, size)
++			var out bytes.Buffer
++			in, _, err := ArmoredAttachedSign(NopWriteCloser{&out}, *entity, nil, &packet.Config{DefaultCompressionAlgo: algo})
++			require.NoError(t, err)
++			_, err = in.Write(payload)
++			require.NoError(t, err)
++			require.NoError(t, in.Close())
++			extracted, _, extractErr := SigExtractPGPPayload(out.String())
++			parsed, err := PGPOpenSig(out.String())
++			require.NoError(t, err)
++			verifyErr := parsed.Verify(key)
++			if size > int(maxSigMessageSize) {
++				require.ErrorIs(t, extractErr, pgpErrors.ErrMessageTooLarge)
++				require.ErrorIs(t, verifyErr, pgpErrors.ErrMessageTooLarge)
++			} else {
++				require.NoError(t, extractErr)
++				require.NoError(t, verifyErr)
++				require.Equal(t, payload, extracted)
++				require.Equal(t, payload, parsed.LiteralData)
++			}
++		}
++	}
++}
 diff --git a/go/libkb/minimalist_test.go b/go/libkb/minimalist_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..b51dd378f8214de0db02512bd37233bf3d8f96cc
+index 0000000..b51dd37
 --- /dev/null
 +++ b/go/libkb/minimalist_test.go
 @@ -0,0 +1,20 @@
@@ -1746,8 +2449,95 @@ index 0000000000000000000000000000000000000000..b51dd378f8214de0db02512bd37233bf
 +		t.Fatal("Keychain namespace is not isolated")
 +	}
 +}
+diff --git a/go/libkb/sig.go b/go/libkb/sig.go
+index 45030fa..4af6715 100644
+--- a/go/libkb/sig.go
++++ b/go/libkb/sig.go
+@@ -14,6 +14,7 @@ import (
+ 	keybase1 "github.com/keybase/client/go/protocol/keybase1"
+ 	"github.com/keybase/go-crypto/openpgp"
+ 	"github.com/keybase/go-crypto/openpgp/armor"
++	"github.com/keybase/go-crypto/openpgp/packet"
+ 	jsonw "github.com/keybase/go-jsonw"
+ )
+ 
+@@ -118,9 +119,19 @@ func SigExtractPGPPayload(armored string) (payload []byte, sigID keybase1.SigIDB
+ 	return payload, ps.ID(), nil
+ }
+ 
++// maxSigMessageSize caps the bytes read from a PGP sig, with compressed
++// packets counted at their decompressed size. The server already has a limit
++// for signatures, and this limit is way higher, just to be safe.
++const maxSigMessageSize int64 = 256 * 1024
++
++func sigReadConfig() *packet.Config {
++	maxSize := maxSigMessageSize
++	return &packet.Config{MaxMessageSize: &maxSize}
++}
++
+ func (ps *ParsedSig) ExtractPayload() (payload []byte, err error) {
+ 	ring := EmptyKeyRing{}
+-	md, err := openpgp.ReadMessage(bytes.NewReader(ps.SigBody), ring, nil, nil)
++	md, err := openpgp.ReadMessage(bytes.NewReader(ps.SigBody), ring, nil, sigReadConfig())
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -145,7 +156,7 @@ func (ps *ParsedSig) AssertPayload(expected []byte) error {
+ }
+ 
+ func (ps *ParsedSig) Verify(k PGPKeyBundle) (err error) {
+-	ps.MD, err = openpgp.ReadMessage(bytes.NewReader(ps.SigBody), k, nil, nil)
++	ps.MD, err = openpgp.ReadMessage(bytes.NewReader(ps.SigBody), k, nil, sigReadConfig())
+ 	if err != nil {
+ 		return
+ 	}
+diff --git a/go/protocol/chat1/minimalist.go b/go/protocol/chat1/minimalist.go
+new file mode 100644
+index 0000000..aaa3392
+--- /dev/null
++++ b/go/protocol/chat1/minimalist.go
+@@ -0,0 +1,39 @@
++package chat1
++
++import "context"
++
++// Dedicated RPC names deliberately fail closed against older services. These
++// envelopes preserve the official chat arguments and add only account binding.
++type MinimalistPostLocalArg struct {
++	ExpectedAccount string       `codec:"expectedAccount" json:"expectedAccount"`
++	Arg             PostLocalArg `codec:"arg" json:"arg"`
++}
++type MinimalistNewConversationLocalArg struct {
++	ExpectedAccount string                  `codec:"expectedAccount" json:"expectedAccount"`
++	Arg             NewConversationLocalArg `codec:"arg" json:"arg"`
++}
++type MinimalistMarkAsReadLocalArg struct {
++	ExpectedAccount string             `codec:"expectedAccount" json:"expectedAccount"`
++	Arg             MarkAsReadLocalArg `codec:"arg" json:"arg"`
++}
++type MinimalistJoinConversationByIDLocalArg struct {
++	ExpectedAccount string         `codec:"expectedAccount" json:"expectedAccount"`
++	ConversationID  ConversationID `codec:"conversationID" json:"conversationID"`
++}
++
++func (c LocalClient) MinimalistPostLocal(ctx context.Context, arg MinimalistPostLocalArg) (res PostLocalRes, err error) {
++	err = c.Cli.Call(ctx, "chat.1.local.minimalistPostLocal", []interface{}{arg}, &res, 0)
++	return
++}
++func (c LocalClient) MinimalistNewConversationLocal(ctx context.Context, arg MinimalistNewConversationLocalArg) (res NewConversationLocalRes, err error) {
++	err = c.Cli.Call(ctx, "chat.1.local.minimalistNewConversationLocal", []interface{}{arg}, &res, 0)
++	return
++}
++func (c LocalClient) MinimalistMarkAsReadLocal(ctx context.Context, arg MinimalistMarkAsReadLocalArg) (res MarkAsReadLocalRes, err error) {
++	err = c.Cli.Call(ctx, "chat.1.local.minimalistMarkAsReadLocal", []interface{}{arg}, &res, 0)
++	return
++}
++func (c LocalClient) MinimalistJoinConversationByIDLocal(ctx context.Context, arg MinimalistJoinConversationByIDLocalArg) (res JoinLeaveConversationLocalRes, err error) {
++	err = c.Cli.Call(ctx, "chat.1.local.minimalistJoinConversationByIDLocal", []interface{}{arg}, &res, 0)
++	return
++}
 diff --git a/go/service/config.go b/go/service/config.go
-index fb749c50be146cb432d274aaf3edd4030a7dd53c..fee7e7b1999adffb31a069d4bdddd78b9a2aae62 100644
+index fb749c5..fee7e7b 100644
 --- a/go/service/config.go
 +++ b/go/service/config.go
 @@ -378,6 +378,9 @@ func (h ConfigHandler) GetBootstrapStatus(ctx context.Context, sessionID int) (r
@@ -1761,7 +2551,7 @@ index fb749c50be146cb432d274aaf3edd4030a7dd53c..fee7e7b1999adffb31a069d4bdddd78b
  		return err
  	}
 diff --git a/go/service/main.go b/go/service/main.go
-index ae3b46e07e6d31df10edb2694db18f9105ede461..6ff5dce37c85e119b32a5c3757472ef67605831e 100644
+index ae3b46e..6ff5dce 100644
 --- a/go/service/main.go
 +++ b/go/service/main.go
 @@ -97,7 +97,7 @@ type Shutdowner interface {
@@ -1924,10 +2714,10 @@ index ae3b46e07e6d31df10edb2694db18f9105ede461..6ff5dce37c85e119b32a5c3757472ef6
  		if gcErr := d.tryGregordConnect(); gcErr != nil {
 diff --git a/go/service/minimalist.go b/go/service/minimalist.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..d18ee244fcd834e55147620ad6b6de6b3982d7f7
+index 0000000..4b812b4
 --- /dev/null
 +++ b/go/service/minimalist.go
-@@ -0,0 +1,261 @@
+@@ -0,0 +1,305 @@
 +package service
 +
 +import (
@@ -1962,7 +2752,7 @@ index 0000000000000000000000000000000000000000..d18ee244fcd834e55147620ad6b6de6b
 +	protocols := minimalistProtocolSet(
 +		NewConfigHandler(xp, connID, g, d), NewLoginHandler(xp, g),
 +		NewSignupHandler(xp, g), NewLogHandler(xp, logReg, g),
-+		CancelingProtocol(g, minimalistChatProtocol(newChatLocalHandler(xp, cg, d.gregor)), libkb.RPCCancelerReasonAll))
++		CancelingProtocol(g, minimalistChatProtocol(g, newChatLocalHandler(xp, cg, d.gregor)), libkb.RPCCancelerReasonAll))
 +	for _, protocol := range protocols {
 +		if err := srv.Register(protocol); err != nil {
 +			return err
@@ -1985,11 +2775,55 @@ index 0000000000000000000000000000000000000000..d18ee244fcd834e55147620ad6b6de6b
 +	}
 +}
 +
-+func minimalistChatProtocol(handler chat1.LocalInterface) rpc.Protocol {
-+	return minimalistMethods(chat1.LocalProtocol(handler),
++func minimalistChatProtocol(g *libkb.GlobalContext, handler chat1.LocalInterface) rpc.Protocol {
++	p := minimalistMethods(chat1.LocalProtocol(handler),
 +		"getThreadLocal", "getInboxAndUnboxLocal", "getInboxAndUnboxUILocal", "getInboxSummaryForCLILocal", "getConversationForCLILocal",
-+		"findConversationsLocal", "newConversationLocal", "getTLFConversationsLocal", "joinConversationByIDLocal",
-+		"markAsReadLocal", "postLocal", "getUnfurlSettings", "saveUnfurlSettings")
++		"findConversationsLocal", "getTLFConversationsLocal", "getUnfurlSettings", "saveUnfurlSettings")
++	// The original mutation names are intentionally absent. Older CLI callers and
++	// direct RPC clients cannot silently bypass the account binding requirement.
++	p.Methods["minimalistPostLocal"] = minimalistAccountMethod(g,
++		func(a chat1.MinimalistPostLocalArg) string { return a.ExpectedAccount },
++		func(ctx context.Context, a chat1.MinimalistPostLocalArg) (any, error) {
++			return handler.PostLocal(ctx, a.Arg)
++		})
++	p.Methods["minimalistNewConversationLocal"] = minimalistAccountMethod(g,
++		func(a chat1.MinimalistNewConversationLocalArg) string { return a.ExpectedAccount },
++		func(ctx context.Context, a chat1.MinimalistNewConversationLocalArg) (any, error) {
++			if a.Arg.TlfVisibility != keybase1.TLFVisibility_PRIVATE || a.Arg.TopicType != chat1.TopicType_CHAT {
++				return nil, errMinimalistDisabled
++			}
++			return handler.NewConversationLocal(ctx, a.Arg)
++		})
++	p.Methods["minimalistMarkAsReadLocal"] = minimalistAccountMethod(g,
++		func(a chat1.MinimalistMarkAsReadLocalArg) string { return a.ExpectedAccount },
++		func(ctx context.Context, a chat1.MinimalistMarkAsReadLocalArg) (any, error) {
++			return handler.MarkAsReadLocal(ctx, a.Arg)
++		})
++	p.Methods["minimalistJoinConversationByIDLocal"] = minimalistAccountMethod(g,
++		func(a chat1.MinimalistJoinConversationByIDLocalArg) string { return a.ExpectedAccount },
++		func(ctx context.Context, a chat1.MinimalistJoinConversationByIDLocalArg) (any, error) {
++			return handler.JoinConversationByIDLocal(ctx, a.ConversationID)
++		})
++	return p
++}
++
++func minimalistAccountMethod[T any](g *libkb.GlobalContext, account func(T) string,
++	call func(context.Context, T) (any, error)) rpc.ServeHandlerDescription {
++	return rpc.ServeHandlerDescription{
++		MakeArg: func() any { return new([1]T) },
++		Handler: func(ctx context.Context, args any) (any, error) {
++			typed, ok := args.(*[1]T)
++			if !ok || typed == nil {
++				return nil, rpc.NewTypeError((*[1]T)(nil), args)
++			}
++			release, err := libkb.NewMetaContext(ctx, g).AcquireMinimalistAccount(account(typed[0]))
++			if err != nil {
++				return nil, err
++			}
++			defer release()
++			return call(ctx, typed[0])
++		},
++	}
 +}
 +
 +func minimalistMethods(protocol rpc.Protocol, names ...string) rpc.Protocol {
@@ -2164,7 +2998,7 @@ index 0000000000000000000000000000000000000000..d18ee244fcd834e55147620ad6b6de6b
 +func (minimalistAvatarLoader) StopBackgroundTasks(libkb.MetaContext)  {}
 +
 +// The blocking official loader preserves verified ConvSource reads, pagination,
-+// read-marking queries and errors. Its nonblocking rich-UI path is not needed.
++// and errors. Read marks require the separate account-guarded RPC.
 +type minimalistThreadLoader struct {
 +	*chat.UIThreadLoader
 +}
@@ -2177,7 +3011,7 @@ index 0000000000000000000000000000000000000000..d18ee244fcd834e55147620ad6b6de6b
 +) (chat1.ThreadView, error) {
 +	// GetThreadLocal passes nil. Do not expose its optional predecoded-remote
 +	// shortcut through future callers of this deliberately narrow wrapper.
-+	if len(knownRemotes) != 0 {
++	if len(knownRemotes) != 0 || (query != nil && query.MarkAsRead) {
 +		return chat1.ThreadView{}, errMinimalistDisabled
 +	}
 +	return t.UIThreadLoader.Load(ctx, uid, convID, reason, nil, query, pagination)
@@ -2189,12 +3023,103 @@ index 0000000000000000000000000000000000000000..d18ee244fcd834e55147620ad6b6de6b
 +) error {
 +	return errMinimalistDisabled
 +}
+diff --git a/go/service/minimalist_account_test.go b/go/service/minimalist_account_test.go
+new file mode 100644
+index 0000000..312c40b
+--- /dev/null
++++ b/go/service/minimalist_account_test.go
+@@ -0,0 +1,85 @@
++//go:build minimalist
++
++package service
++
++import (
++	"context"
++	"errors"
++	"strings"
++	"testing"
++
++	"github.com/keybase/client/go/libkb"
++	"github.com/keybase/client/go/protocol/chat1"
++	"github.com/keybase/client/go/protocol/keybase1"
++	"github.com/stretchr/testify/require"
++)
++
++type minimalistMutationSpy struct {
++	chat1.LocalInterface
++	calls int
++	err   error
++}
++
++func (s *minimalistMutationSpy) PostLocal(context.Context, chat1.PostLocalArg) (chat1.PostLocalRes, error) {
++	s.calls++
++	return chat1.PostLocalRes{MessageID: 42}, s.err
++}
++func (s *minimalistMutationSpy) NewConversationLocal(context.Context, chat1.NewConversationLocalArg) (chat1.NewConversationLocalRes, error) {
++	s.calls++
++	return chat1.NewConversationLocalRes{}, s.err
++}
++func (s *minimalistMutationSpy) MarkAsReadLocal(context.Context, chat1.MarkAsReadLocalArg) (chat1.MarkAsReadLocalRes, error) {
++	s.calls++
++	return chat1.MarkAsReadLocalRes{}, s.err
++}
++func (s *minimalistMutationSpy) JoinConversationByIDLocal(context.Context, chat1.ConversationID) (chat1.JoinLeaveConversationLocalRes, error) {
++	s.calls++
++	return chat1.JoinLeaveConversationLocalRes{}, s.err
++}
++
++func TestMinimalistMutationRPCGuardsEveryOperationAndPropagatesErrors(t *testing.T) {
++	tc := libkb.SetupTest(t, "minimalist-rpc-account", 1)
++	defer tc.Cleanup()
++	m := libkb.NewMetaContextBackground(tc.G)
++	uid := keybase1.UID(strings.Repeat("0", 30) + "19")
++	device := keybase1.DeviceID(strings.Repeat("1", 30) + "18")
++	require.NoError(t, tc.G.Env.GetConfigWriter().SetUserConfig(libkb.NewUserConfig(uid, "alice", nil, device), true))
++	require.NoError(t, tc.G.ActiveDevice.Set(m, keybase1.UserVersion{Uid: uid, EldestSeqno: 1}, device,
++		libkb.NaclSigningKeyPair{}, libkb.NaclDHKeyPair{}, "synthetic", 0, libkb.KeychainModeOS))
++	spy := &minimalistMutationSpy{err: errors.New("synthetic handler error")}
++	p := minimalistChatProtocol(tc.G, spy)
++	for _, test := range []struct {
++		name string
++		args func(string) any
++	}{
++		{"minimalistPostLocal", func(name string) any { return &[1]chat1.MinimalistPostLocalArg{{ExpectedAccount: name}} }},
++		{"minimalistNewConversationLocal", func(name string) any {
++			return &[1]chat1.MinimalistNewConversationLocalArg{{ExpectedAccount: name, Arg: chat1.NewConversationLocalArg{TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE}}}
++		}},
++		{"minimalistMarkAsReadLocal", func(name string) any { return &[1]chat1.MinimalistMarkAsReadLocalArg{{ExpectedAccount: name}} }},
++		{"minimalistJoinConversationByIDLocal", func(name string) any {
++			return &[1]chat1.MinimalistJoinConversationByIDLocalArg{{ExpectedAccount: name}}
++		}},
++	} {
++		method := p.Methods[test.name]
++		before := spy.calls
++		for _, account := range []string{"", "bob"} {
++			_, err := method.Handler(context.Background(), test.args(account))
++			require.ErrorIs(t, err, libkb.ErrMinimalistAccountChanged, test.name)
++			require.Equal(t, before, spy.calls, "handler ran for wrong account")
++		}
++		_, err := method.Handler(context.Background(), test.args("alice"))
++		require.ErrorIs(t, err, spy.err)
++		require.Equal(t, before+1, spy.calls)
++		// A handler error must release the account lock as well as success.
++		release, err := m.AcquireMinimalistAccount("alice")
++		require.NoError(t, err)
++		release()
++	}
++	ctx, cancel := context.WithCancel(context.Background())
++	cancel()
++	before := spy.calls
++	_, err := p.Methods["minimalistPostLocal"].Handler(ctx, &[1]chat1.MinimalistPostLocalArg{{ExpectedAccount: "alice"}})
++	require.ErrorIs(t, err, context.Canceled)
++	require.Equal(t, before, spy.calls)
++}
 diff --git a/go/service/minimalist_test.go b/go/service/minimalist_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..b958a88b841be98ccd1996cf062f9ef44758dfc6
+index 0000000..5691878
 --- /dev/null
 +++ b/go/service/minimalist_test.go
-@@ -0,0 +1,194 @@
+@@ -0,0 +1,197 @@
 +//go:build minimalist
 +
 +package service
@@ -2230,13 +3155,13 @@ index 0000000000000000000000000000000000000000..b958a88b841be98ccd1996cf062f9ef4
 +}
 +
 +func TestMinimalistChatRPCSurface(t *testing.T) {
-+	p := minimalistChatProtocol(nil)
-+	for _, required := range []string{"postLocal", "getInboxAndUnboxUILocal", "getThreadLocal", "newConversationLocal", "joinConversationByIDLocal", "markAsReadLocal", "saveUnfurlSettings"} {
++	p := minimalistChatProtocol(nil, nil)
++	for _, required := range []string{"minimalistPostLocal", "getInboxAndUnboxUILocal", "getThreadLocal", "minimalistNewConversationLocal", "minimalistJoinConversationByIDLocal", "minimalistMarkAsReadLocal", "saveUnfurlSettings"} {
 +		if _, ok := p.Methods[required]; !ok {
 +			t.Fatalf("required CLI method missing: %s", required)
 +		}
 +	}
-+	for _, forbidden := range []string{"postFileAttachmentLocal", "DownloadAttachmentLocal", "DownloadFileAttachmentLocal", "makePreview", "makeAudioPreview", "getGiphyResults", "locationUpdate", "advertiseBotCommands", "forwardMessage", "postLocalNonblock", "getThreadNonblock", "addEmoji"} {
++	for _, forbidden := range []string{"postLocal", "newConversationLocal", "joinConversationByIDLocal", "markAsReadLocal", "postFileAttachmentLocal", "DownloadAttachmentLocal", "DownloadFileAttachmentLocal", "makePreview", "makeAudioPreview", "getGiphyResults", "locationUpdate", "advertiseBotCommands", "forwardMessage", "postLocalNonblock", "getThreadNonblock", "addEmoji"} {
 +		if _, ok := p.Methods[forbidden]; ok {
 +			t.Fatalf("unexpected exposed method: %s", forbidden)
 +		}
@@ -2284,7 +3209,7 @@ index 0000000000000000000000000000000000000000..b958a88b841be98ccd1996cf062f9ef4
 +}
 +
 +func TestMinimalistCompleteProtocolSurface(t *testing.T) {
-+	protocols := minimalistProtocolSet(nil, nil, nil, nil, minimalistChatProtocol(nil))
++	protocols := minimalistProtocolSet(nil, nil, nil, nil, minimalistChatProtocol(nil, nil))
 +	expected := map[string]int{"keybase.1.config": 5, "keybase.1.login": 2, "keybase.1.signup": 3, "keybase.1.log": 1, "chat.1.local": 13}
 +	if len(protocols) != len(expected) {
 +		t.Fatalf("unexpected protocol count: %d", len(protocols))
@@ -2354,21 +3279,24 @@ index 0000000000000000000000000000000000000000..b958a88b841be98ccd1996cf062f9ef4
 +		return expected, sourceErr
 +	}}
 +	ctx := context.Background()
-+	for _, markRead := range []bool{false, true} {
-+		query.MarkAsRead = markRead
-+		thread, err := g.UIThreadLoader.Load(ctx, uid, convID, chat1.GetThreadReason_GENERAL, nil, query, pagination)
-+		if err != nil || !reflect.DeepEqual(thread, expected) || len(thread.Messages) != 1 {
-+			t.Fatalf("thread result was lost: %#v, %v", thread, err)
-+		}
-+		if query.MarkAsRead != markRead {
-+			t.Fatal("read-marking preference changed")
-+		}
++	thread, err := g.UIThreadLoader.Load(ctx, uid, convID, chat1.GetThreadReason_GENERAL, nil, query, pagination)
++	if err != nil || !reflect.DeepEqual(thread, expected) || len(thread.Messages) != 1 {
++		t.Fatalf("thread result was lost: %#v, %v", thread, err)
 +	}
++	query.MarkAsRead = true
++	if _, err := g.UIThreadLoader.Load(ctx, uid, convID, chat1.GetThreadReason_GENERAL, nil, query, pagination); !errors.Is(err, errMinimalistDisabled) {
++		t.Fatalf("read mutation bypassed account guard: %v", err)
++	}
++	if calls != 1 {
++		t.Fatal("unguarded read mark reached conversation source")
++	}
++	query.MarkAsRead = false
++
 +	sourceErr = errors.New("synthetic identity/network failure")
 +	if _, err := g.UIThreadLoader.Load(ctx, uid, convID, chat1.GetThreadReason_GENERAL, nil, query, pagination); !errors.Is(err, sourceErr) {
 +		t.Fatalf("source failure was swallowed: %v", err)
 +	}
-+	if calls != 3 {
++	if calls != 2 {
 +		t.Fatalf("verified source was not reached: calls=%d", calls)
 +	}
 +	g.UIThreadLoader.Disconnected(ctx)
@@ -2385,7 +3313,7 @@ index 0000000000000000000000000000000000000000..b958a88b841be98ccd1996cf062f9ef4
 +	if err := g.UIThreadLoader.LoadNonblock(ctx, nil, uid, convID, chat1.GetThreadReason_GENERAL, 0, 0, nil, query, nil); !errors.Is(err, errMinimalistDisabled) {
 +		t.Fatal("nonblocking rich thread loading was allowed")
 +	}
-+	if calls != 3 {
++	if calls != 2 {
 +		t.Fatal("disabled rich loading reached the conversation source")
 +	}
 +}

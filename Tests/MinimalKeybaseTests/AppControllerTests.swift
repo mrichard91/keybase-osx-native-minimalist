@@ -26,6 +26,12 @@ private actor MemoryChat: ChatService {
     var receiptFails = false
     var prepareFails = false
     var accountFails = false
+    var readFailsAfterSend = false
+    var changeAccountOnSend: String?
+    var expectedAccounts: [String] = []
+    var suspendAccount = false
+    var accountStarted: (@Sendable () -> Void)?
+    var pendingAccount: CheckedContinuation<String, Error>?
     var sent: [(conversationID: String, body: String)] = []
     var inboxAfterSend: [Conversation]?
     var inboxFailsAfterSend = false
@@ -41,7 +47,14 @@ private actor MemoryChat: ChatService {
     var readCursors: [String?] = []
 
     init() { inbox = [first, second] }
-    func account() throws -> String {
+    func account() async throws -> String {
+        if suspendAccount {
+            suspendAccount = false
+            return try await withCheckedThrowingContinuation { continuation in
+                pendingAccount = continuation
+                accountStarted?()
+            }
+        }
         if accountFails { throw KeybaseClientError.service("No account is signed in.") }
         return username
     }
@@ -61,6 +74,7 @@ private actor MemoryChat: ChatService {
     }
     func read(conversationID: String, next: String?) async throws -> MessagePage {
         readCursors.append(next)
+        if readFailsAfterSend && !sent.isEmpty { throw KeybaseClientError.identityFailure }
         if suspendNext {
             suspendNext = false
             capturedRead = page
@@ -71,16 +85,21 @@ private actor MemoryChat: ChatService {
         }
         return page
     }
-    func markRead(conversationID: String, messageID: String) throws {
+    func markRead(conversationID: String, messageID: String, expectedAccount: String) throws {
+        expectedAccounts.append(expectedAccount)
+        guard expectedAccount == username else { throw KeybaseClientError.service("Expected account does not match") }
         if receiptFails { throw KeybaseClientError.offline }
         marks.append(conversationID + ":" + messageID)
     }
-    func send(conversationID: String, body: String) {
+    func send(conversationID: String, body: String, expectedAccount: String) throws {
+        if let changeAccountOnSend { username = changeAccountOnSend }
+        expectedAccounts.append(expectedAccount)
+        guard expectedAccount == username else { throw KeybaseClientError.service("Expected account does not match") }
         sent.append((conversationID, body))
         if let inboxAfterSend { inbox = inboxAfterSend }
     }
-    func openDirect(usernames: String) -> Conversation { first }
-    func openTeam(name: String, channel: String) -> Conversation { first }
+    func openDirect(usernames: String, expectedAccount: String) -> Conversation { first }
+    func openTeam(name: String, channel: String, expectedAccount: String) -> Conversation { first }
     func changeAccount(_ name: String) { username = name }
     func setInbox(_ value: [Conversation]) { inbox = value }
     func configureSendRefresh(inbox: [Conversation]? = nil, fails: Bool = false) {
@@ -98,6 +117,11 @@ private actor MemoryChat: ChatService {
     func failReceipts() { receiptFails = true }
     func setPrepareFailure(_ fails: Bool) { prepareFails = fails }
     func setAccountFailure(_ fails: Bool) { accountFails = fails }
+    func failReadsAfterSending() { readFailsAfterSend = true }
+    func switchAccountOnSend(to value: String) { changeAccountOnSend = value }
+    func hasPendingRead() -> Bool { pendingRead != nil }
+    func pauseAccount(_ notify: @escaping @Sendable () -> Void) { suspendAccount = true; accountStarted = notify }
+    func failPendingAccount() { pendingAccount?.resume(throwing: KeybaseClientError.offline); pendingAccount = nil }
     func pauseRead(_ notify: @escaping @Sendable () -> Void) { suspendNext = true; readStarted = notify }
     func finishRead() {
         pendingRead?.resume(returning: capturedRead ?? page)
@@ -129,7 +153,7 @@ final class AppControllerTests: XCTestCase {
         await chat.changeAccount("bob")
         await controller.connect()
         await chat.finishRead()
-        await stale.value
+        _ = await stale.value
         XCTAssertEqual(window.accountLabel.stringValue, "@bob")
         XCTAssertEqual(window.conversations.count, 2)
         XCTAssertFalse(window.composer.isEditable)
@@ -151,12 +175,136 @@ final class AppControllerTests: XCTestCase {
     }
 
     func testInstalledCompatibilityAccountIsVisiblyDistinguished() async {
-        let (window, _, controller) = context(backend: .compatibility)
+        let (window, chat, controller) = context(backend: .compatibility)
         defer { controller.clearSession(); window.close() }
         await controller.connect()
         XCTAssertEqual(window.accountLabel.stringValue, "@alice / COMPATIBILITY")
-        XCTAssertTrue(window.statusLabel.stringValue.contains("shared installed Keybase service"))
+        XCTAssertTrue(window.statusLabel.stringValue.contains("read-only compatibility"))
+        XCTAssertFalse(window.newButton.isEnabled)
         XCTAssertTrue(window.transcript.string.contains("broader feature set"))
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        XCTAssertTrue(window.transcript.string.contains("Verified message"))
+        XCTAssertFalse(window.composer.isEditable)
+        XCTAssertFalse(window.sendButton.isEnabled)
+        let marks = await chat.marks
+        XCTAssertTrue(marks.isEmpty)
+    }
+
+    func testExternalLogoutClearsTranscriptDraftsAndAccountEvenWhileInactive() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("Synthetic private draft")
+        XCTAssertFalse(window.isVisible)
+        await chat.setAccountFailure(true)
+        await controller.pollOnce(refreshInbox: true)
+        XCTAssertFalse(window.transcript.string.contains("Verified message"))
+        XCTAssertEqual(window.composer.string, "")
+        XCTAssertTrue(window.conversations.isEmpty)
+        XCTAssertFalse(window.composer.isEditable)
+        XCTAssertFalse(window.sendButton.isEnabled)
+        XCTAssertEqual(window.accountLabel.stringValue, "KEYBASE / MINIMAL")
+        XCTAssertTrue(window.statusLabel.stringValue.contains("could not be verified"))
+        await chat.setAccountFailure(false)
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        XCTAssertEqual(window.composer.string, "", "Logged-out drafts must not reappear on reconnect")
+    }
+
+    func testInboxAccountProbeFailureClearsSensitiveState() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("Synthetic private draft")
+        await chat.setAccountFailure(true)
+        do { try await controller.refreshInbox(); XCTFail("Expected account failure") } catch {}
+        XCTAssertFalse(window.transcript.string.contains("Verified message"))
+        XCTAssertEqual(window.composer.string, "")
+        XCTAssertFalse(window.composer.isEditable)
+    }
+
+    func testOlderFailedAccountProbeCannotClearNewerVerifiedSession() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        let started = expectation(description: "Old account probe suspended")
+        await chat.pauseAccount { started.fulfill() }
+        let old = Task { await controller.pollOnce(refreshInbox: false) }
+        await fulfillment(of: [started], timeout: 2)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("New verified draft")
+        await chat.failPendingAccount()
+        await old.value
+        XCTAssertEqual(window.accountLabel.stringValue, "@alice")
+        XCTAssertTrue(window.transcript.string.contains("Verified message"))
+        XCTAssertEqual(window.composer.string, "New verified draft")
+        XCTAssertTrue(window.composer.isEditable)
+    }
+
+    func testSendPassesOriginalAccountToAtomicBackendGuard() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        await chat.switchAccountOnSend(to: "bob")
+        window.composer.replaceDraft("Draft prepared as Alice")
+        controller.sendClicked()
+        for _ in 0..<200 {
+            if window.statusLabel.stringValue.hasPrefix("Send was not confirmed") && window.connectButton.isEnabled { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let sent = await chat.sent
+        let expectedAccounts = await chat.expectedAccounts
+        XCTAssertTrue(sent.isEmpty)
+        XCTAssertEqual(expectedAccounts.last, "alice")
+        XCTAssertEqual(window.composer.string, "Draft prepared as Alice")
+    }
+
+    func testSendDuringRefreshDoesNotLeaveCancelledTaskBlockingFuturePolls() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        let started = expectation(description: "Refresh is awaiting old thread")
+        await chat.pauseRead { started.fulfill() }
+        window.refreshButton.performClick(nil)
+        await fulfillment(of: [started], timeout: 2)
+        window.composer.replaceDraft("Synthetic outgoing fixture")
+        controller.sendClicked()
+        try await waitForSendCompletion(window)
+        await chat.finishRead()
+        await Task.yield()
+        await chat.setPage(MessagePage(messages: [Message(id: "2", sender: "bob", body: "New message after send", timestamp: nil, isNotice: false)], next: nil, hasMore: false))
+        await controller.refreshCurrentPageIfIdle()
+        XCTAssertTrue(window.transcript.string.contains("New message after send"))
+    }
+
+    func testPostSendIdentityFailureKeepsBothConfirmationAndFailureVisible() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        await chat.failReadsAfterSending()
+        window.composer.replaceDraft("Confirmed outgoing fixture")
+        controller.sendClicked()
+        try await waitForSendCompletion(window)
+        XCTAssertTrue(window.transcript.string.contains("Messages are unavailable"))
+        XCTAssertTrue(window.statusLabel.stringValue.contains("Conversation refresh failed"))
+        XCTAssertTrue(window.statusLabel.stringValue.contains("identity verification failure"))
+        XCTAssertFalse(window.sendButton.isEnabled)
+        XCTAssertEqual(window.composer.string, "")
+        let sent = await chat.sent
+        XCTAssertEqual(sent.count, 1)
     }
 
     func testUnavailableConversationClosesEditorAndKeepsItsDraft() async throws {
@@ -350,7 +498,7 @@ final class AppControllerTests: XCTestCase {
         let renderCount = window.renderedScrollRequests.count
         window.composer.replaceDraft("Next unsent draft")
         await chat.finishRead()
-        await stale.value
+        _ = await stale.value
         try await settleTranscript(window)
         XCTAssertTrue(window.transcript.string.contains("Newest confirmed fixture"))
         XCTAssertEqual(window.renderedScrollRequests.count, renderCount)
@@ -374,7 +522,7 @@ final class AppControllerTests: XCTestCase {
         await controller.loadPage(scrollToEnd: false)
         XCTAssertEqual(window.renderedScrollRequests, [true])
         await chat.finishRead()
-        await explicit.value
+        _ = await explicit.value
         XCTAssertTrue(window.transcript.string.contains("Newer overlapping fixture"))
         XCTAssertEqual(window.renderedScrollRequests, [true])
 

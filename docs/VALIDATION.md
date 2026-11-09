@@ -1,5 +1,24 @@
 # Validation record
 
+## November 9, 2026 security-maintenance checks
+
+The guarded-account, privacy, process-isolation and build-policy changes are
+described in [SECURITY-MAINTENANCE.md](SECURITY-MAINTENANCE.md). Local checks passed
+96 Swift tests and 48 build/release-policy fixtures, including final assembly,
+architecture/provenance, inherited-environment and source-integrity regressions.
+The fresh pinned/patched backend passed its policy and
+offline crypto suites. Go 1.27.3 plus the updated dependency versions reported
+no advisories with govulncheck v1.9.0 in binary module-level mode.
+
+The isolated logged-out service smoke test passed with no TCP listeners and a
+clean shutdown. The development candidate's packaged self-check passed. Actual
+Mach-O metadata for both executables reports macOS 13.0, matching the app's
+declaration. Developer ID signing/notarization requires the owner's distribution
+identity and Keychain profile; a successful authenticated release is not claimed
+by these development checks. No live account was used for these regressions.
+
+## Historical September validation
+
 Checked locally on 2026-09-24 with Apple Swift 6.4, Go 1.27.1 and macOS 27 arm64.
 The backend source is official Keybase revision
 `f60f2ff97e35f2287375d95eafa7cad77d872072` plus the checked-in minimalist patch.

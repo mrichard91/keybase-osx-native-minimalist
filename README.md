@@ -48,9 +48,14 @@ and some unused Go dependencies; see [the security model](SECURITY.md).
 
 ## Build and run
 
-Requires macOS 13+, Swift 6/Xcode 16+, Git, Python 3, and Go 1.25.5 or newer.
-The checked CI toolchain is Go 1.27.1. Building the backend downloads the pinned official source and checksum-verified
-Go modules. The first build takes several minutes.
+Targets macOS 13+, with Swift 6/Xcode 16+, Git, Python 3, and a Go installation
+supporting automatic toolchain selection. `.go-version` pins the security-patched
+Go 1.27.3 toolchain; Go checksum-verifies its download. Builds fetch the pinned
+official source and verified modules, then scan the compiled backend's module
+versions against current vulnerability data. Network access is required. The
+first build takes several minutes. Packaging checks every executable slice
+against the declared macOS target; runtime acceptance on the oldest supported
+system is still required.
 
 ```sh
 bash scripts/test.sh
@@ -63,6 +68,12 @@ The app is produced at `build/Keybase Minimal.app`, locally ad-hoc signed with
 hardened runtime. This is not a notarized distribution. See
 [backend build provenance](backend/README.md) for the source lock, patch, and
 manifest. Do not replace its helper or manifest with an unrelated executable.
+
+For a downloadable release, use `scripts/release-app.sh` with a Developer ID
+Application identity and an existing notarytool Keychain profile. It checks
+Apple's signing chain, secure timestamps and matching signing teams, then
+notarizes, staples and assesses the app before creating a versioned ZIP. A local
+development ZIP is not an authenticated public release.
 
 To build beside an app that is already running, choose a different absolute
 output path:
@@ -84,12 +95,17 @@ bash scripts/build-app.sh --output "$PWD/build/staged/Keybase Minimal.app"
 5. **Earlier messages** pages backward; **Refresh** returns to the latest page.
 
 Only the latest conversation page visibly selected in the foreground is marked
-read. Account changes clear messages and drafts. Quitting stops service and
+read. The bundled service binds sends, new conversations, channel joins and read
+receipts to the account verified by the UI while holding its account-switch lock.
+Account changes or failure to verify the account clear messages and drafts;
+account monitoring continues while the window is inactive. Quitting stops service and
 account processes started by the app and leaves pre-existing services alone.
 
 The bundled backend fixes previews off without changing your account's shared
 preview preference. Slash-prefixed text, colon-delimited times, custom-looking
 shortcodes, and URLs are sent literally; they cannot invoke its removed actions.
+Text matching an existing restricted-bot routing rule is rejected before
+encryption or posting, rather than changing recipients or triggering the bot.
 
 ## Deliberate limits
 
@@ -101,10 +117,11 @@ key if your existing password contains unsupported characters.
 
 A direct developer run (`swift run KeybaseMinimal`) has no bundled backend. It
 can use only the official signed executable in `/Applications/Keybase.app` and
-clearly labels this **compatibility mode**. That mode uses the full service and
-shared account state, sets the shared unfurl preference to `never`, and blocks
-slash commands, non-stock emoji aliases, Giphy and Keybase maps domains to avoid
-known optional actions. It does not provide the bundled backend's isolation.
+clearly labels this **read-only compatibility mode**. That mode uses the full
+service and shared account state for inbox/history access. Sending, joining,
+creating conversations and read receipts are disabled because the installed
+service lacks this project's atomic account and fixed-preview guarantees.
+It does not write shared preview preferences or provide the bundled backend's isolation.
 Packaged builds never fall back when bundled files are missing or invalid.
 
 Read [SECURITY.md](SECURITY.md), [ASCII policy](docs/ASCII-POLICY.md),

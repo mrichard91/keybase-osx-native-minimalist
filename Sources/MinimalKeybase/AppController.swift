@@ -12,6 +12,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     private var accountWindow: AccountWindowController?
     private var pollTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
+    private var loadTaskID = 0
     private var username: String?
     private var selected: Conversation?
     private var nextPage: String?
@@ -21,6 +22,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     private var scrollToEndGeneration: Int?
     private var inboxRefreshGeneration = 0
     private var sessionRevision = 0
+    private var accountProbeID = 0
+    private var lastVerifiedAccountProbeID = 0
     private var sending = false
     private var connecting = false
     private var accountActive = false
@@ -82,7 +85,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
-        pollTask?.cancel(); loadTask?.cancel(); accountWindow?.shutdown(); service?.stop()
+        pollTask?.cancel(); cancelPageLoad(); accountWindow?.shutdown(); service?.stop()
         ProcessRunner.shutdownAll()
         disconnectedDrafts = nil
         drafts.removeAll(); window.composer.replaceDraft(""); window.transcript.string = ""
@@ -135,7 +138,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             if let selected { saved[selected.id] = window.composer.string }
             recovery = SavedDrafts(account: username, drafts: saved, selectedID: selected?.id)
         } else { recovery = disconnectedDrafts }
-        pollTask?.cancel(); loadTask?.cancel()
+        pollTask?.cancel(); cancelPageLoad()
         clearSession()
         disconnectedDrafts = recovery
         let revision = sessionRevision
@@ -156,7 +159,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             username = account
             if recovery?.account == account { drafts = recovery?.drafts ?? [:] }
             window.accountLabel.stringValue = "@" + ASCIIText.sanitize(account, limit: 80) + (backend == .compatibility ? " / COMPATIBILITY" : "")
-            window.newButton.isEnabled = true
+            window.newButton.isEnabled = backend == .bundled
             window.connectButton.title = "Reconnect"
             try await refreshInbox()
             guard isCurrentSession(account, revision: revision) else { return }
@@ -218,7 +221,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             // Keep the storage/trust mode described in the dialog. A changed
             // installation must fail validation, never switch account backends.
             try KeybaseExecutable.validate(accountExecutable)
-            pollTask?.cancel(); loadTask?.cancel(); clearSession()
+            pollTask?.cancel(); cancelPageLoad(); clearSession()
             accountWindow?.close()
             accountActive = true
             window.connectButton.isEnabled = false
@@ -237,7 +240,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     }
 
     func clearSession() {
-        pollTask?.cancel(); loadTask?.cancel(); pollTask = nil; loadTask = nil
+        pollTask?.cancel(); cancelPageLoad(); pollTask = nil; loadTask = nil
         sessionRevision += 1
         generation += 1
         disconnectedDrafts = nil
@@ -256,6 +259,30 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         revision == sessionRevision && username == account && !Task.isCancelled
     }
 
+    /// Failure to verify a live account locks the window just like a changed
+    /// account. A stale or canceled request must never clear a newer session.
+    private func verifyAccount(_ account: String, revision: Int, isCurrent: () -> Bool) async throws -> Bool {
+        guard let client else { return false }
+        accountProbeID += 1
+        let probeID = accountProbeID
+        let actual: String
+        do { actual = try await client.account() }
+        catch {
+            guard isCurrentSession(account, revision: revision), isCurrent(), probeID >= lastVerifiedAccountProbeID else { return false }
+            clearSession()
+            show(UIError.accountUnavailable)
+            throw UIError.accountUnavailable
+        }
+        guard isCurrentSession(account, revision: revision), isCurrent(), probeID >= lastVerifiedAccountProbeID else { return false }
+        guard actual == account else {
+            clearSession()
+            show(UIError.accountChanged)
+            throw UIError.accountChanged
+        }
+        lastVerifiedAccountProbeID = probeID
+        return true
+    }
+
     func refreshInbox() async throws {
         guard let client, let currentAccount = username, !Task.isCancelled else { return }
         let revision = sessionRevision
@@ -265,22 +292,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             requestGeneration == inboxRefreshGeneration && isCurrentSession(currentAccount, revision: revision)
         }
         do {
-            let account = try await client.account()
-            guard isCurrentRefresh() else { return }
-            guard account == currentAccount else {
-                clearSession()
-                show(UIError.accountChanged)
-                throw UIError.accountChanged
-            }
+            guard try await verifyAccount(currentAccount, revision: revision, isCurrent: isCurrentRefresh) else { return }
             let items = try await client.conversations()
             guard isCurrentRefresh() else { return }
-            let after = try await client.account()
-            guard isCurrentRefresh() else { return }
-            guard after == currentAccount else {
-                clearSession()
-                show(UIError.accountChanged)
-                throw UIError.accountChanged
-            }
+            guard try await verifyAccount(currentAccount, revision: revision, isCurrent: isCurrentRefresh) else { return }
             let selectedID = selected?.id
             window.replaceConversations(items, selectedID: selectedID)
             if let selectedID {
@@ -292,9 +307,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
                     status("The selected conversation is no longer available. Its draft is kept until you disconnect.")
                 }
             }
-        } catch UIError.accountChanged {
+        } catch let error as UIError {
             // This current request deliberately cleared the session above.
-            throw UIError.accountChanged
+            throw error
         } catch {
             // A superseded poll must not overwrite newer success with an error.
             guard isCurrentRefresh() else { return }
@@ -308,28 +323,38 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             while !Task.isCancelled {
                 do { try await Task.sleep(nanoseconds: 5_000_000_000) } catch { return }
                 guard let self, !Task.isCancelled, self.username != nil else { return }
-                guard self.window.isVisible, NSApp.isActive else { continue }
-                do {
-                    if tick % 3 == 0 { try await self.refreshInbox() }
-                    if self.loadTask == nil { await self.loadPage(scrollToEnd: false) }
-                    tick += 1
-                } catch {
-                    guard !Task.isCancelled else { return }
-                    self.window.sendButton.isEnabled = false
-                    self.show(error)
-                }
+                await self.pollOnce(refreshInbox: tick % 3 == 0)
+                tick += 1
             }
+        }
+    }
+
+    func pollOnce(refreshInbox: Bool) async {
+        guard let account = username, !Task.isCancelled else { return }
+        let revision = sessionRevision
+        do {
+            // Logout/account monitoring continues even when message polling is
+            // paused for an inactive or hidden window.
+            guard try await verifyAccount(account, revision: revision, isCurrent: { true }) else { return }
+            guard window.isVisible, NSApp.isActive else { return }
+            if refreshInbox { try await self.refreshInbox() }
+            await refreshCurrentPageIfIdle()
+        } catch {
+            guard isCurrentSession(account, revision: revision) else { return }
+            conversationReady = false
+            updateSendState()
+            show(error)
         }
     }
 
     func select(_ conversation: Conversation, load: Bool = true) {
         guard selected?.id != conversation.id else { return }
         if let selected { drafts[selected.id] = window.composer.string }
-        generation += 1; loadTask?.cancel()
+        generation += 1; cancelPageLoad()
         selected = conversation; pageCursor = nil; nextPage = nil
         conversationReady = false; displayedMessages = []
         window.composer.replaceDraft(drafts[conversation.id] ?? "")
-        window.composer.isEditable = true
+        window.composer.isEditable = backend == .bundled
         window.titleLabel.stringValue = conversation.displayName
         window.subtitleLabel.stringValue = "PRIVATE  /  " + (conversation.isTeam ? "TEAM CHANNEL" : "DIRECT / GROUP") + "  /  TEXT ONLY"
         window.transcript.string = "Loading messages..."
@@ -340,7 +365,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
 
     private func clearConversation() {
         if let selected { drafts[selected.id] = window.composer.string }
-        generation += 1; loadTask?.cancel(); loadTask = nil
+        generation += 1; cancelPageLoad(); loadTask = nil
         selected = nil; pageCursor = nil; nextPage = nil
         conversationReady = false; displayedMessages = []; lastMarked = nil
         window.composer.replaceDraft(""); window.composer.isEditable = false
@@ -350,8 +375,15 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         window.transcript.string = "Choose an available conversation from the sidebar."
     }
 
-    func loadPage(scrollToEnd: Bool) async {
-        guard let selected, let client, let account = username, !Task.isCancelled else { return }
+    enum PageLoadOutcome {
+        case loaded
+        case superseded
+        case failed(String)
+    }
+
+    @discardableResult
+    func loadPage(scrollToEnd: Bool) async -> PageLoadOutcome {
+        guard let selected, let client, let account = username, !Task.isCancelled else { return .superseded }
         let requestGeneration = generation
         pageRequestGeneration += 1
         let requestID = pageRequestGeneration
@@ -365,18 +397,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
                 isCurrentSession(account, revision: revision)
         }
         do {
-            let before = try await client.account()
-            guard isCurrentPage() else { return }
-            guard before == account else {
-                clearSession(); show(UIError.accountChanged); return
-            }
+            guard try await verifyAccount(account, revision: revision, isCurrent: isCurrentPage) else { return .superseded }
             let page = try await client.read(conversationID: selected.id, next: cursor)
-            guard isCurrentPage() else { return }
-            let after = try await client.account()
-            guard isCurrentPage() else { return }
-            guard after == account else {
-                clearSession(); show(UIError.accountChanged); return
-            }
+            guard isCurrentPage() else { return .superseded }
+            guard try await verifyAccount(account, revision: revision, isCurrent: isCurrentPage) else { return .superseded }
             nextPage = page.hasMore ? page.next : nil
             window.olderButton.isEnabled = nextPage != nil
             let atEnd = window.isTranscriptAtEnd
@@ -388,35 +412,45 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             if requestedTail { scrollToEndGeneration = nil }
             conversationReady = true
             updateSendState()
-            status(cursor == nil ? "Connected. Emoji are displayed and sent as :shortcodes:." : "Viewing earlier messages. Refresh returns to the latest page.")
-            if cursor == nil, window.hasReadingFocus, requestedTail || atEnd,
+            let connected = backend == .compatibility
+                ? "Read-only compatibility mode. Sending and read receipts require the bundled backend."
+                : "Connected. Emoji are displayed and sent as :shortcodes:."
+            status(cursor == nil ? connected : "Viewing earlier messages. Refresh returns to the latest page.")
+            if backend == .bundled, cursor == nil, window.hasReadingFocus, requestedTail || atEnd,
                let last = page.messages.last(where: { UInt32($0.id) != nil }), lastMarked != selected.id + ":" + last.id {
                 do {
-                    try await client.markRead(conversationID: selected.id, messageID: last.id)
-                    guard isCurrentPage() else { return }
+                    try await client.markRead(conversationID: selected.id, messageID: last.id, expectedAccount: account)
+                    guard isCurrentPage() else { return .superseded }
                     lastMarked = selected.id + ":" + last.id
                 } catch {
-                    guard isCurrentPage() else { return }
+                    guard isCurrentPage() else { return .superseded }
                     // A receipt failure cannot make already verified text unreadable.
                     conversationReady = false; updateSendState()
-                    status("Messages loaded, but the read receipt was not confirmed. Refresh before sending. " + error.localizedDescription)
+                    let failure = "Messages loaded, but the read receipt was not confirmed. Refresh before sending. " + error.localizedDescription
+                    status(failure)
+                    return .failed(failure)
                 }
             }
+            return .loaded
         } catch {
-            guard isCurrentPage() else { return }
+            guard isCurrentPage() else { return .superseded }
             conversationReady = false
             displayedMessages = []
             window.transcript.string = "Messages are unavailable. Reconnect or refresh after resolving the error below."
             window.sendButton.isEnabled = false
             show(error)
+            return .failed(error.localizedDescription)
         }
     }
 
     @objc private func refreshClicked() {
         guard username != nil else { connectClicked(); return }
-        generation += 1; loadTask?.cancel(); pageCursor = nil
+        generation += 1; cancelPageLoad(); pageCursor = nil
         let requestGeneration = generation
+        loadTaskID += 1
+        let taskID = loadTaskID
         loadTask = Task {
+            defer { if loadTaskID == taskID { loadTask = nil } }
             do {
                 try await refreshInbox()
                 guard generation == requestGeneration, !Task.isCancelled else { return }
@@ -424,32 +458,42 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             } catch {
                 if generation == requestGeneration, !Task.isCancelled { show(error) }
             }
-            if generation == requestGeneration { loadTask = nil }
         }
     }
 
     @objc private func olderClicked() {
         guard let nextPage else { return }
-        generation += 1; loadTask?.cancel(); pageCursor = nextPage
+        generation += 1; cancelPageLoad(); pageCursor = nextPage
         requestPage(scrollToEnd: false)
     }
 
+    private func cancelPageLoad() {
+        loadTask?.cancel()
+        loadTask = nil
+        loadTaskID += 1
+    }
+
     private func requestPage(scrollToEnd: Bool) {
-        let requestGeneration = generation
+        loadTaskID += 1
+        let taskID = loadTaskID
         loadTask = Task {
+            defer { if loadTaskID == taskID { loadTask = nil } }
             await loadPage(scrollToEnd: scrollToEnd)
-            if generation == requestGeneration { loadTask = nil }
         }
+    }
+
+    func refreshCurrentPageIfIdle() async {
+        if loadTask == nil { await loadPage(scrollToEnd: false) }
     }
 
     func textDidChange(_ notification: Notification) { updateSendState() }
     private func updateSendState() {
-        window.sendButton.isEnabled = username != nil && selected != nil && conversationReady && !sending && (try? ASCIIText.validateOutgoing(window.composer.string)) != nil
+        window.sendButton.isEnabled = backend == .bundled && username != nil && selected != nil && conversationReady && !sending && (try? ASCIIText.validateOutgoing(window.composer.string)) != nil
         window.connectButton.isEnabled = !connecting && !accountActive && !sending
     }
 
     @objc func sendClicked() {
-        guard let selected, let client, let account = username, conversationReady, !sending else { return }
+        guard backend == .bundled, let selected, let client, let account = username, conversationReady, !sending else { return }
         let original = window.composer.string
         let revision = sessionRevision
         let body: String
@@ -458,15 +502,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         Task {
             defer { sending = false; updateSendState() }
             do {
-                let active = try await client.account()
-                guard isCurrentSession(account, revision: revision) else { return }
-                guard active == account else { clearSession(); show(UIError.accountChanged); return }
-                try await client.send(conversationID: selected.id, body: body)
+                guard try await verifyAccount(account, revision: revision, isCurrent: { true }) else { return }
+                try await client.send(conversationID: selected.id, body: body, expectedAccount: account)
                 guard isCurrentSession(account, revision: revision) else { return }
                 if drafts[selected.id] == original { drafts[selected.id] = nil }
                 if self.selected?.id == selected.id {
                     if window.composer.string == original { window.composer.replaceDraft("") }
-                    generation += 1; loadTask?.cancel(); pageCursor = nil
+                    generation += 1; cancelPageLoad(); pageCursor = nil
                 }
                 let sentViewGeneration = generation
                 // The message is already confirmed. Refresh recency before the
@@ -481,14 +523,20 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
                 guard isCurrentSession(account, revision: revision) else { return }
                 // Respect Earlier or away-and-back navigation while the inbox
                 // refresh awaited its reply, even if the conversation ID matches.
+                var threadRefreshFailure: String?
                 if self.selected?.id == selected.id, generation == sentViewGeneration {
-                    await loadPage(scrollToEnd: true)
+                    switch await loadPage(scrollToEnd: true) {
+                    case .loaded: break
+                    case .superseded: return
+                    case .failed(let message): threadRefreshFailure = message
+                    }
                 }
                 guard isCurrentSession(account, revision: revision) else { return }
                 let confirmation = "Sent to " + selected.displayName + "."
-                if let inboxRefreshFailure {
-                    status(confirmation + " Inbox refresh failed. Refresh to update the conversation order. " + inboxRefreshFailure)
-                } else { status(confirmation) }
+                var failures: [String] = []
+                if let threadRefreshFailure { failures.append("Conversation refresh failed. " + threadRefreshFailure) }
+                if let inboxRefreshFailure { failures.append("Inbox refresh failed. " + inboxRefreshFailure) }
+                status(([confirmation] + failures).joined(separator: " "))
             } catch {
                 guard isCurrentSession(account, revision: revision) else { return }
                 status("Send was not confirmed. Check the conversation before retrying; your draft has been kept. " + error.localizedDescription)
@@ -497,7 +545,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     }
 
     @objc private func newConversation() {
-        guard let client, let account = username else { return }
+        guard backend == .bundled, let client, let account = username else { return }
         let revision = sessionRevision
         let selectionGeneration = generation
         let alert = NSAlert(); alert.messageText = "Open a conversation"
@@ -516,10 +564,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         status("Opening conversation...")
         Task {
             do {
-                let active = try await client.account()
-                guard isCurrentSession(account, revision: revision) else { return }
-                guard active == account else { clearSession(); show(UIError.accountChanged); return }
-                let conversation = try await (isTeam ? client.openTeam(name: enteredName, channel: enteredTopic.isEmpty ? "general" : enteredTopic) : client.openDirect(usernames: enteredName))
+                guard try await verifyAccount(account, revision: revision, isCurrent: { true }) else { return }
+                let conversation = try await (isTeam ? client.openTeam(name: enteredName, channel: enteredTopic.isEmpty ? "general" : enteredTopic, expectedAccount: account) : client.openDirect(usernames: enteredName, expectedAccount: account))
                 guard isCurrentSession(account, revision: revision) else { return }
                 try await refreshInbox()
                 guard isCurrentSession(account, revision: revision), selectionGeneration == generation else { return }
@@ -557,5 +603,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
 
 private enum UIError: LocalizedError {
     case accountChanged
-    var errorDescription: String? { "The active Keybase account changed. Reconnect to reload conversations safely." }
+    case accountUnavailable
+    var errorDescription: String? {
+        switch self {
+        case .accountChanged: return "The active Keybase account changed. Reconnect to reload conversations safely."
+        case .accountUnavailable: return "The active Keybase account could not be verified. Messages and drafts were cleared. Reconnect after signing in or restoring the service."
+        }
+    }
 }

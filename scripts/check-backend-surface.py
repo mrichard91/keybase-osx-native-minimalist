@@ -39,7 +39,8 @@ class SurfaceError(Exception):
 
 
 def bounded_run(arguments: list[str], *, environment: dict[str, str], label: str,
-                timeout: float, output_limit: int, cwd: Path | None = None) -> bytes:
+                timeout: float, output_limit: int, cwd: Path | None = None,
+                include_stderr: bool = False) -> bytes:
     """Drain both pipes concurrently and enforce limits while data is arriving."""
     process = subprocess.Popen(arguments, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
                                stderr=subprocess.PIPE, env=environment, cwd=cwd, start_new_session=True)
@@ -72,7 +73,7 @@ def bounded_run(arguments: list[str], *, environment: dict[str, str], label: str
         if status:
             # Never echo a failed helper's potentially sensitive stderr transcript.
             raise SurfaceError(f"{label} failed with exit status {status}")
-        return bytes(outputs[0])
+        return bytes(outputs[0] + outputs[1]) if include_stderr else bytes(outputs[0])
     finally:
         selector.close()
         if process.returncode is None:
@@ -174,6 +175,13 @@ def parse_go_metadata(data: bytes) -> dict:
     return result
 
 
+def check_go_toolchain(metadata: dict, expected: str) -> None:
+    if not re.fullmatch(r"1\.[0-9]+\.[0-9]+", expected):
+        raise SurfaceError("Pinned Go toolchain version is invalid")
+    if metadata.get("goVersion") != "go" + expected:
+        raise SurfaceError("Backend was not built with the pinned security toolchain")
+
+
 def check_go_image_symbols(data: bytes) -> dict:
     """Inspect native symbol names, including init/data/type symbols, not strings."""
     try:
@@ -269,6 +277,7 @@ def inspect(binary: Path, upstream: str) -> dict:
             environment=environment, label="Mach-O linkage inspection", timeout=10, output_limit=128 * 1024))
         go_metadata = parse_go_metadata(bounded_run([go_tool, "version", "-m", str(binary)],
             environment=environment, label="Go build metadata inspection", timeout=15, output_limit=2 * 1024 * 1024))
+        check_go_toolchain(go_metadata, (Path(__file__).resolve().parent.parent / ".go-version").read_text().strip())
         go_symbols = check_go_image_symbols(bounded_run(["/usr/bin/nm", "-P", str(binary)],
             environment=environment, label="Native Go image-symbol inspection", timeout=15, output_limit=16 * 1024 * 1024))
     return dict(schemaVersion=1, policy=1, upstream=upstream, binarySHA256=sha256(binary),

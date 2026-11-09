@@ -76,6 +76,15 @@ class SurfaceTests(unittest.TestCase):
             with self.subTest(data=data), self.assertRaises(surface.SurfaceError):
                 surface.parse_go_metadata(data)
 
+    def test_backend_requires_pinned_security_toolchain(self):
+        surface.check_go_toolchain({"goVersion": "go1.27.3"}, "1.27.3")
+        for version in ("go1.27.1", "go1.27.2", "go1.27.3-custom", "devel", None):
+            with self.subTest(version=version), self.assertRaises(surface.SurfaceError):
+                surface.check_go_toolchain({"goVersion": version}, "1.27.3")
+        for expected in ("", "go1.27.3", "1.27", "1.27.3;echo nope"):
+            with self.subTest(expected=expected), self.assertRaises(surface.SurfaceError):
+                surface.check_go_toolchain({"goVersion": "go1.27.3"}, expected)
+
     def symbols(self, *symbols):
         return ("_main.main t 1000 0\n_runtime.main t 2000 0\n" + "\n".join(symbols)).encode()
 

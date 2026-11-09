@@ -47,7 +47,7 @@ User-facing post RPCs still accept TEXT only.
 
 The service patch replaces rich components with no-op implementations and limits
 registered RPC methods to configuration/handshake reads, login/logout, signup,
-CLI logging registration, and 13 text-chat methods. User/avatar, device
+CLI logging registration, and narrowly allowlisted text-chat methods. User/avatar, device
 administration, account deletion, attachment, wallet, filesystem, search and bot
 RPCs are not registered. Account engines still perform required identity, device
 and key operations directly within the official service. Official reusable implementations in
@@ -58,6 +58,18 @@ not be installed as `nil`: ordinary synchronization and storage code still
 calls several of these interfaces. Some official dummy methods report empty
 success, so denying unsupported RPC methods before argument decoding is also
 necessary.
+
+Sends, new conversations, channel joins and read receipts use separate guarded
+JSON/RPC methods with a required expected account. The original unguarded
+mutation RPCs are not registered. The wrapper holds the official account-switch
+lock while checking the active account/device and running the existing handler.
+Read requests must use peek mode, and the blocking thread wrapper denies implicit
+read marking, so receipts cannot bypass the guarded mutation boundary.
+
+The sender retains the official team-bot routing decision, then fails closed if
+it selects a bot (or if a caller supplies a bot recipient), before boxing or
+posting. It does not silently change encryption recipients. Review/backported
+official PGP signature limits cap decompressed identity messages at 256 KiB.
 
 Thread reading is an exception to substituting dummy components. The official
 dummy thread loader returns an empty result, which would make the CLI thread API

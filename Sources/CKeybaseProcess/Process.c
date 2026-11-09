@@ -5,7 +5,6 @@
 #include <spawn.h>
 #include <stdlib.h>
 #include <sys/ioctl.h>
-#include <sys/resource.h>
 #include <sys/wait.h>
 #include <termios.h>
 #include <time.h>
@@ -34,58 +33,56 @@ static int make_pipe(int fds[2]) {
     return 0;
 }
 
-static int descriptor_limit(void) {
-    struct rlimit limit;
-    if (getrlimit(RLIMIT_NOFILE, &limit) == 0 && limit.rlim_cur < 1048576)
-        return (int)limit.rlim_cur;
-    return 1048576;
-}
-
-static void close_inherited(int limit) {
-    for (int fd = 3; fd < limit; ++fd) close(fd);
-}
-
-static void child_signals(void) {
-    // The GUI can block signals on its threads; do not pass that state to Go.
-    sigset_t empty;
-    sigemptyset(&empty);
-    sigprocmask(SIG_SETMASK, &empty, NULL);
-    signal(SIGPIPE, SIG_DFL);
-    signal(SIGINT, SIG_DFL);
-    signal(SIGTERM, SIG_DFL);
-}
-
 static void nonblocking(int fd) {
     fcntl(fd, F_SETFL, fcntl(fd, F_GETFL) | O_NONBLOCK);
     fcntl(fd, F_SETNOSIGPIPE, 1);
 }
 
-static int spawn_native(const char *executable, char *const argv[], char *const envp[],
-                        int input, int output, int error_output, const char *directory,
-                        pid_t *pid) {
+struct prepared_spawn {
     posix_spawn_file_actions_t actions;
     posix_spawnattr_t attributes;
-    int result = posix_spawn_file_actions_init(&actions);
+};
+
+static void destroy_spawn(struct prepared_spawn *spawn) {
+    posix_spawnattr_destroy(&spawn->attributes);
+    posix_spawn_file_actions_destroy(&spawn->actions);
+}
+
+// Prepare all storage before fork. CLOEXEC_DEFAULT closes every descriptor not
+// explicitly duplicated here, including descriptors above a lowered file limit.
+static int prepare_spawn(struct prepared_spawn *spawn, int input, int output,
+                         int error_output, const char *directory, short mode) {
+    int result = posix_spawn_file_actions_init(&spawn->actions);
     if (result) { errno = result; return -1; }
-    result = posix_spawnattr_init(&attributes);
-    if (result) { posix_spawn_file_actions_destroy(&actions); errno = result; return -1; }
+    result = posix_spawnattr_init(&spawn->attributes);
+    if (result) { posix_spawn_file_actions_destroy(&spawn->actions); errno = result; return -1; }
     sigset_t empty, defaults;
     sigemptyset(&empty);
     sigemptyset(&defaults);
     sigaddset(&defaults, SIGINT); sigaddset(&defaults, SIGTERM); sigaddset(&defaults, SIGPIPE);
-    short flags = POSIX_SPAWN_SETPGROUP | POSIX_SPAWN_SETSIGMASK |
+    short flags = mode | POSIX_SPAWN_SETSIGMASK |
                   POSIX_SPAWN_SETSIGDEF | POSIX_SPAWN_CLOEXEC_DEFAULT;
-    if (!(result = posix_spawnattr_setflags(&attributes, flags)) &&
-        !(result = posix_spawnattr_setpgroup(&attributes, 0)) &&
-        !(result = posix_spawnattr_setsigmask(&attributes, &empty)) &&
-        !(result = posix_spawnattr_setsigdefault(&attributes, &defaults)) &&
-        !(result = posix_spawn_file_actions_adddup2(&actions, input, STDIN_FILENO)) &&
-        !(result = posix_spawn_file_actions_adddup2(&actions, output, STDOUT_FILENO)) &&
-        !(result = posix_spawn_file_actions_adddup2(&actions, error_output, STDERR_FILENO)) &&
-        (!directory || !(result = posix_spawn_file_actions_addchdir_np(&actions, directory))))
-        result = posix_spawn(pid, executable, &actions, &attributes, argv, envp);
-    posix_spawnattr_destroy(&attributes);
-    posix_spawn_file_actions_destroy(&actions);
+    if (!(result = posix_spawnattr_setflags(&spawn->attributes, flags)) &&
+        (!(mode & POSIX_SPAWN_SETPGROUP) || !(result = posix_spawnattr_setpgroup(&spawn->attributes, 0))) &&
+        !(result = posix_spawnattr_setsigmask(&spawn->attributes, &empty)) &&
+        !(result = posix_spawnattr_setsigdefault(&spawn->attributes, &defaults)) &&
+        !(result = posix_spawn_file_actions_adddup2(&spawn->actions, input, STDIN_FILENO)) &&
+        !(result = posix_spawn_file_actions_adddup2(&spawn->actions, output, STDOUT_FILENO)) &&
+        !(result = posix_spawn_file_actions_adddup2(&spawn->actions, error_output, STDERR_FILENO)) &&
+        (!directory || !(result = posix_spawn_file_actions_addchdir_np(&spawn->actions, directory))))
+        return 0;
+    destroy_spawn(spawn);
+    errno = result;
+    return -1;
+}
+
+static int spawn_native(const char *executable, char *const argv[], char *const envp[],
+                        int input, int output, int error_output, const char *directory,
+                        pid_t *pid) {
+    struct prepared_spawn spawn;
+    if (prepare_spawn(&spawn, input, output, error_output, directory, POSIX_SPAWN_SETPGROUP)) return -1;
+    int result = posix_spawn(pid, executable, &spawn.actions, &spawn.attributes, argv, envp);
+    destroy_spawn(&spawn);
     if (result) { errno = result; return -1; }
     return 0;
 }
@@ -158,20 +155,32 @@ int kb_spawn_account(const char *executable, int action, char *const envp[],
     if (tcsetattr(slave, TCSANOW, &attributes)) { close(master); close(slave); return -1; }
     struct winsize size = {.ws_row = 36, .ws_col = 88};
     ioctl(slave, TIOCSWINSZ, &size);
-    int limit = descriptor_limit();
+    struct prepared_spawn spawn;
+    if (prepare_spawn(&spawn, slave, slave, slave, NULL, POSIX_SPAWN_SETEXEC)) {
+        close(master); close(slave); return -1;
+    }
+    int result = posix_spawn_file_actions_addclose(&spawn.actions, slave);
+    if (result) {
+        destroy_spawn(&spawn); close(master); close(slave); errno = result; return -1;
+    }
     char *argv[] = {(char *)executable, "--no-auto-fork", "--no-debug",
                     "--app-start-mode", "minimalist", (char *)command, NULL};
     pid_t child = fork();
-    if (child == -1) { close(master); close(slave); return -1; }
+    if (child == -1) { destroy_spawn(&spawn); close(master); close(slave); return -1; }
     if (child == 0) {
         if (setsid() == -1 || ioctl(slave, TIOCSCTTY, 0) == -1 ||
-            dup2(slave, STDIN_FILENO) == -1 || dup2(slave, STDOUT_FILENO) == -1 ||
-            dup2(slave, STDERR_FILENO) == -1) _exit(126);
-        close_inherited(limit);
-        child_signals();
-        execve(executable, argv, envp);
+            fcntl(slave, F_SETFD, 0) == -1) _exit(126);
+        // Darwin SETEXEC replaces this process without another fork. File
+        // actions and signal defaults are applied by the native exec operation;
+        // no allocation, Swift or Objective-C runs in this post-fork branch.
+        // SETEXEC requires the dup2 source to survive its close-on-exec pass.
+        // Clear that flag only in this child, then explicitly close the original
+        // slave after duplicating it onto 0/1/2. All other handles fail closed.
+        pid_t unused;
+        posix_spawn(&unused, executable, &spawn.actions, &spawn.attributes, argv, envp);
         _exit(127);
     }
+    destroy_spawn(&spawn);
     close(slave);
     nonblocking(master);
     *pid = child; *terminal = master;

@@ -22,7 +22,7 @@ enum BackendPresentation: Equatable {
         case .bundled:
             return "1. Click Start service.\n2. Choose Account..., then Log in / provision. Use your existing Keybase account and authorize this app as a new device.\n3. Click Connect to load your direct messages and groups.\n\nThe official Keybase app does not need to be installed. This app keeps its own account data and device credentials."
         case .compatibility:
-            return "1. Click Start service if your installed Keybase service is not running.\n2. Choose Account... if you need to log in or provision a device.\n3. Click Connect to load your direct messages and groups.\n\nCOMPATIBILITY MODE\nThis uses the installed, official Keybase service and its shared local account. That service retains its broader feature set; this window displays only text."
+            return "1. Click Start service if your installed Keybase service is not running.\n2. Choose Account... if you need to log in or provision a device.\n3. Click Connect to load your direct messages and groups.\n\nREAD-ONLY COMPATIBILITY MODE\nThis uses the installed, official Keybase service and its shared local account. That service retains its broader feature set. This window can read existing conversations; sending, opening conversations, and read receipts require the bundled backend."
         case .unselected:
             return "Click Connect to check the available backend. A packaged build includes its own minimal service and works without the official Keybase app. A development build can use an installed official Keybase service in compatibility mode."
         }
@@ -45,7 +45,7 @@ enum BackendPresentation: Equatable {
         case .bundled:
             storage = "This build uses its bundled minimal service, with separate account storage and device credentials. Media features and link previews are disabled in that backend."
         case .compatibility:
-            storage = "This build is using an installed, officially signed Keybase service in compatibility mode. Its local account is shared with other clients, and disabling link previews changes that shared service's preference."
+            storage = "This build is using an installed, officially signed Keybase service in compatibility mode. Its local account is shared with other clients. Chat is read-only because that service cannot atomically bind mutations to this window's verified account. Shared preview settings are unchanged."
         case .unselected:
             storage = "Packaged builds include a minimal backend. Development builds can use an installed official Keybase service in compatibility mode."
         }
@@ -57,7 +57,7 @@ enum BackendPresentation: Equatable {
         case .bundled:
             return "Connected as @\(account). This app's separate service has media and link previews disabled."
         case .compatibility:
-            return "Connected as @\(account) in compatibility mode. Link previews are disabled in the shared installed Keybase service."
+            return "Connected as @\(account) in read-only compatibility mode. Use the bundled backend to send safely."
         case .unselected:
             return "Connected as @\(account)."
         }
