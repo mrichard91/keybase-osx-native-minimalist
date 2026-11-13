@@ -204,6 +204,9 @@ final class KeybaseClientTests: XCTestCase {
         XCTAssertEqual(pagination["next"] as? String, "b2xk")
         let args = await commands.recordedArguments()
         XCTAssertEqual(args[1], KeybaseClient.arguments + ["chat", "api"])
+        // Literal on purpose: no external pinentry program may be executed.
+        XCTAssertEqual(args[1], ["--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist",
+                                 "--pinentry", "none", "chat", "api"])
     }
 
     func testReadFollowsOfficialPaginationWithOmittedLast() async throws {

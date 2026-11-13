@@ -96,7 +96,8 @@ def main():
                  "--pid-file", str(fixture / "service.pid"),
                  "--log-file", str(fixture / "service.log"),
                  "--server", "http://127.0.0.1:1", "--push-disabled",
-                 "--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist"]
+                 "--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist",
+                 "--pinentry", "none"]
     # macOS prioritizes the namespaced sandbox-cache socket over --socket-file.
     socket = profile / "Library/Caches/Keybase-minimalist/keybased.sock"
     service = None

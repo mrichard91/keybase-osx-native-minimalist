@@ -50,7 +50,7 @@ and some unused Go dependencies; see [the security model](SECURITY.md).
 
 Targets macOS 13+, with Swift 6/Xcode 16+, Git, Python 3, and a Go installation
 supporting automatic toolchain selection. `.go-version` pins the security-patched
-Go 1.27.3 toolchain; Go checksum-verifies its download. Builds fetch the pinned
+Go 1.27.4 toolchain; Go checksum-verifies its download. Builds fetch the pinned
 official source and verified modules, then scan the compiled backend's module
 versions against current vulnerability data. Network access is required. The
 first build takes several minutes. Packaging checks every executable slice

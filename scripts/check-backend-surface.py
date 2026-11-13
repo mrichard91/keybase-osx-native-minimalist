@@ -182,6 +182,19 @@ def check_go_toolchain(metadata: dict, expected: str) -> None:
         raise SurfaceError("Backend was not built with the pinned security toolchain")
 
 
+REQUIRED_BUILD_TAGS = frozenset(("production", "minimalist", "safe"))
+
+
+def check_build_tags(metadata: dict) -> None:
+    # "safe" selects go-codec's reflection-only helpers instead of its
+    # unsafe-pointer fast path for msgpack that arrives from the network.
+    tags = metadata.get("buildSettings", {}).get("-tags")
+    if not isinstance(tags, str) or not re.fullmatch(r"[a-z]+(?:,[a-z]+)*", tags):
+        raise SurfaceError("Backend build tags are missing or malformed")
+    if frozenset(tags.split(",")) != REQUIRED_BUILD_TAGS:
+        raise SurfaceError("Backend was not built with the required production, minimalist and safe tags")
+
+
 def check_go_image_symbols(data: bytes) -> dict:
     """Inspect native symbol names, including init/data/type symbols, not strings."""
     try:
@@ -278,6 +291,7 @@ def inspect(binary: Path, upstream: str) -> dict:
         go_metadata = parse_go_metadata(bounded_run([go_tool, "version", "-m", str(binary)],
             environment=environment, label="Go build metadata inspection", timeout=15, output_limit=2 * 1024 * 1024))
         check_go_toolchain(go_metadata, (Path(__file__).resolve().parent.parent / ".go-version").read_text().strip())
+        check_build_tags(go_metadata)
         go_symbols = check_go_image_symbols(bounded_run(["/usr/bin/nm", "-P", str(binary)],
             environment=environment, label="Native Go image-symbol inspection", timeout=15, output_limit=16 * 1024 * 1024))
     return dict(schemaVersion=1, policy=1, upstream=upstream, binarySHA256=sha256(binary),

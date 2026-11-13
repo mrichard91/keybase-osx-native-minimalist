@@ -1,5 +1,25 @@
 # Validation record
 
+## November 12, 2026 hardening checks
+
+Three changes followed a source review: the Go pin moved to 1.27.4, the backend
+build and tests gained go-codec's `safe` tag with a matching surface-check gate,
+and every helper invocation now passes `--pinentry none`. Local checks passed 96
+Swift tests and 49 build/release-policy fixtures (one skipped).
+
+The fresh pinned/patched backend compiled with `production,minimalist,safe` and
+passed its policy and offline crypto suites under the same decoder. Its embedded
+build metadata records Go 1.27.4 and those three tags, and its symbol table has
+no go-codec `unsafe` helper symbols. The surface check passed with 74 retained
+modules, and govulncheck v1.9.0 in binary module-level mode reported no
+advisories. The isolated logged-out service smoke test passed with no TCP
+listeners and a clean shutdown.
+
+Not covered: the app bundle was not reassembled, and login with
+`--pinentry none` was not exercised against a real account; the flag's effect is
+established from the pinned source and the fixed-argv fixtures. No live account
+was used.
+
 ## November 9, 2026 security-maintenance checks
 
 The guarded-account, privacy, process-isolation and build-policy changes are

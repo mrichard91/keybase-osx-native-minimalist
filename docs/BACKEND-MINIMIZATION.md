@@ -119,7 +119,7 @@ inventory of parsers or transitive system dependencies.
 JPEG remains. The official `go-crypto/openpgp/packet` package imports `image/jpeg`
 for `NewUserAttributePhoto`, a photo-encoding helper. That import retains JPEG's
 decoder-registration initializer. Review of the source files selected by
-`production,minimalist` found no current caller of the photo constructor or the
+`production,minimalist,safe` found no current caller of the photo constructor or the
 image/JPEG decoders in retained application or third-party code. OpenPGP user
 attribute parsing and serialization handle opaque bytes; they do not decode the
 embedded photo. This distinguishes retained decoder code from an identified
@@ -143,7 +143,7 @@ need no login, account mutation or message sending.
 Run the policy tests and production build with `bash scripts/test-backend.sh`.
 The existing upstream chat tests import `externalstest`, which is excluded by
 the production build tag. Build the actual executable separately with
-`go build -tags 'production minimalist' ./keybase` to verify production code.
+`go build -tags 'production minimalist safe' ./keybase` to verify production code.
 
 The parser exclusions above are verified for the rebuilt helper, not a claim
 that every unused dependency has disappeared. Imports, initialization functions

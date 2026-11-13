@@ -148,7 +148,7 @@ TEMP_MANIFEST="$(mktemp "$OUTPUT_ROOT/.backend-manifest.XXXXXX")"
 TEMP_REPORT="$(mktemp "$OUTPUT_ROOT/.surface-report.XXXXXX")"
 TEMP_NOTICES="$(mktemp "$OUTPUT_ROOT/.third-party-notices.XXXXXX")"
 printf '%s\n' "Building the production minimalist backend..."
-go build -mod=readonly -trimpath -buildvcs=false -tags production,minimalist -ldflags=-buildid= -o "$TEMP_BINARY" ./keybase
+go build -mod=readonly -trimpath -buildvcs=false -tags production,minimalist,safe -ldflags=-buildid= -o "$TEMP_BINARY" ./keybase
 verify_source
 chmod 755 "$TEMP_BINARY"
 SIGN_TIMESTAMP=--timestamp=none

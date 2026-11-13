@@ -8,7 +8,10 @@ public actor KeybaseClient {
     private let runner: CommandRunner
     private let bundledBackend: Bool
     private var knownConversations: [String: Conversation] = [:]
-    public static let arguments = ["--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist"]
+    /// `--pinentry none` keeps the CLI from executing an external pinentry
+    /// program for secret prompts; they stay on the app's own terminal flow.
+    public static let arguments = ["--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist",
+                                   "--pinentry", "none"]
 
     public init(executable: URL) {
         self.executable = executable

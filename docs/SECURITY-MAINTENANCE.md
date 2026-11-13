@@ -37,12 +37,30 @@ native close-on-exec handling for unrelated descriptors, independently of a
 lowered file-descriptor limit. The regression opens a high descriptor, lowers
 both allocation limits and verifies the handle is absent after exec.
 
+Every helper invocation, including the service and the account PTY, passes
+`--pinentry none`. Without it the official CLI looks for an installed pinentry
+program (a MacGPG2 path, then `PATH`) and executes it to collect secrets, which
+would hand the passphrase to a program outside this app's validated bundle.
+Secret prompts now always use the PTY and the masked response field. The
+separate GPG command path used for PGP-only account provisioning is unchanged.
+
 ## Build and release gates
 
-`.go-version` pins Go 1.27.3. Go's checksum mechanism verifies downloaded
+`.go-version` pins Go 1.27.4, which fixes GO-2026-6859 in `net/http`. The
+minimal service starts no HTTP server, but the module-level scan below fails on
+any standard-library advisory. Go's checksum mechanism verifies downloaded
 toolchains. Each backend build uses pinned govulncheck v1.9.0 in binary,
 module-level mode against current advisory data; any match stops publication of
 the build output. Weekly CI repeats the checks even when no code is pushed.
+
+The backend is built with the `production`, `minimalist` and `safe` tags, and
+the surface check rejects a helper whose recorded tags differ. `safe` selects
+the reflection-only helpers in the pinned `keybase/go-codec` msgpack decoder in
+place of its default `unsafe` pointer fast path, which otherwise handles every
+message body, server push and RPC frame. The backend policy and vector tests
+run with the same tag. This removes one class of memory-unsafe code from the
+network-facing decoder; it is slower, and it does not bound decoded sizes or
+nesting depth. Other retained packages still use `unsafe`.
 
 `.macos-version` sets the intended deployment target for CGO compilation and
 external linking. Packaging checks the declared target against each frontend
