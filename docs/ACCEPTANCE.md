@@ -21,6 +21,9 @@ checks. A second official client/device verifies interoperability.
    test chat; verify no command, download, or preview action occurs. Try control
    characters and unsupported Unicode; verify rejection without a send. Test clipboard HTML/file input and
    file drops: only bounded plain text should ever enter the composer.
+   In a test conversation with a disappearing-message timer or retention policy
+   set from an official client, confirm a send is refused with its draft kept,
+   and that sends to ordinary conversations still succeed.
 6. Disconnect the network during send. Confirm the draft remains and that there
    is no automatic retry. Check the official client before retrying manually.
 7. On a test device/account, use Account to exercise official login and device

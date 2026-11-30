@@ -110,8 +110,9 @@ encryption or posting, rather than changing recipients or triggering the bot.
 ## Deliberate limits
 
 The app does not administer teams, manage devices, download attachments, search
-all history, render disappearing messages, or expose every administrative CLI
-command. Existing team membership and Keybase's account infrastructure remain
+all history, render or send disappearing messages, or expose every
+administrative CLI command. A send into a conversation that uses disappearing
+messages is refused and the draft is kept. Existing team membership and Keybase's account infrastructure remain
 prerequisites. Account input is ASCII too; use device approval or an ASCII paper
 key if your existing password contains unsupported characters.
 

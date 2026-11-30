@@ -15,12 +15,27 @@ was rebuilt with the pinned backend; the surface and vulnerability gates, the
 package check and the packaged self-check passed, and the installed manifest and
 notices have mode 0644.
 
-Not covered: the backend policy and offline crypto suites were left to CI, the
-Developer ID/notarization path was not run because no distribution identity is
-installed on the build machine, and no published release exists yet. The app was
-not launched from a downloaded, quarantined copy on a second Mac. A read-only
-review of the backend patch was also done; its findings are not addressed by
-these changes. No live account was used.
+Three backend policy gaps found by a read-only review of the patch were then
+closed. Text is no longer sent as a disappearing message, or permanently into a
+disappearing conversation, when retention or a timer stored by another device
+would apply; the lookup failing also refuses the send. The backend's log
+directory moved from the shared `~/Library/Logs` into its own namespace. The
+guarded new-conversation method refuses team channels. Each has a policy test;
+the log-directory and new-conversation tests were confirmed to fail with their
+fix disabled, and the smoke test now rejects any log file outside the namespaced
+directory. The patch was regenerated and applied to a fresh pinned checkout; the
+policy and offline crypto suites, surface and vulnerability gates, smoke test,
+package check and packaged self-check passed.
+
+Not covered: none of the three was exercised against a live account, so a send
+into a real disappearing conversation, and ordinary sends after the new lookup,
+remain acceptance checks. Other findings from that review are not addressed:
+read receipts are bound to the account only when queued, joining a never-joined
+channel by ID may fail, and mention- or command-triggered bots are not detected.
+The Developer ID/notarization path was not run because no distribution identity
+is installed on the build machine, and no published release exists yet. The app
+was not launched from a downloaded, quarantined copy on a second Mac. No live
+account was used.
 
 ## November 12, 2026 hardening checks
 

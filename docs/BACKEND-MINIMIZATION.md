@@ -26,6 +26,14 @@ the policy.
   TLFNAME, METADATA, JOIN, LEAVE, SYSTEM, DELETE and DELETEHISTORY control messages
   remain available; their header and body types must agree, except for the
   official empty TLFNAME initialization message.
+- The official sender attaches an exploding lifetime after that validation,
+  from conversation or team retention or from a timer another device stored for
+  the account, and sends a permanent message when the lookup fails. `Prepare`
+  now makes that official decision first and fails closed before boxing: text is
+  not sent as a disappearing message, and not sent permanently into a
+  disappearing conversation or one whose policy could not be read. An edit or
+  deletion that would inherit a lifetime is refused too. Joining and reading
+  such a conversation are unaffected.
 - The sender bypasses emoji harvesting, reply/mention decoration, outgoing rich
   UI activity, unfurls, location tracking and journey-card activity. Plain text
   containing a custom-looking shortcode, payment-looking text or a Giphy URL
@@ -63,6 +71,9 @@ Sends, new conversations, channel joins and read receipts use separate guarded
 JSON/RPC methods with a required expected account. The original unguarded
 mutation RPCs are not registered. The wrapper holds the official account-switch
 lock while checking the active account/device and running the existing handler.
+The guarded new-conversation method accepts only a private direct message or
+group: a team name, a topic name or the legacy folder type is refused before
+the official handler, so it cannot create a team channel.
 Read requests must use peek mode, and the blocking thread wrapper denies implicit
 read marking, so receipts cannot bypass the guarded mutation boundary.
 
@@ -83,7 +94,8 @@ rejection of those disabled paths.
 
 The minimal unfurler reports mode NEVER and rejects attempts to enable another
 mode. It does not write the full service's shared account preference. Account
-configuration, socket/runtime paths, cache and Keychain service identifiers are
+configuration, socket/runtime paths, cache, log directory
+(`~/Library/Logs/Keybase-minimalist`) and Keychain service identifiers are
 separate from the full service; connecting a minimal executable to an already
 running full service would bypass these backend guarantees. Existing account
 credentials must not be copied into that profile: the official provisioning

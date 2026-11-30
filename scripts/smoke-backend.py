@@ -107,7 +107,7 @@ def main():
 
     def log_files():
         return [fixture / "console.log", fixture / "service.log",
-                *list((profile / "Library/Logs").glob("*.log"))]
+                *list((profile / "Library/Logs").rglob("*.log"))]
 
     def check_service():
         require(service.poll() is None, "The isolated service exited unexpectedly")
@@ -170,6 +170,13 @@ def main():
             no_tcp_listener()
             stop(service)
             require(service.returncode == 0, "The isolated service did not exit cleanly")
+            # The official client logs directly into ~/Library/Logs. This backend
+            # may only create its own namespaced directory there.
+            shared_logs = profile / "Library/Logs"
+            require(not shared_logs.exists() or
+                    all(entry.name == "Keybase-minimalist" and entry.is_dir() and not entry.is_symlink()
+                        for entry in shared_logs.iterdir()),
+                    "The backend wrote outside its namespaced log directory")
             for path in log_files():
                 if path.exists():
                     with path.open("rb") as stream:

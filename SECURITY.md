@@ -16,7 +16,7 @@ A locally ad-hoc-signed build establishes integrity, not a publisher identity;
 public distribution still needs Developer ID signing and notarization.
 
 The backend uses separate `keybase-minimalist` configuration, cache, runtime,
-socket, and Keychain service names. Its device must be provisioned through the
+socket, log-directory and Keychain service names. Its device must be provisioned through the
 official account flow. It does not copy the original application's secrets.
 The app is not App Sandbox isolated; hardened runtime alone is not a sandbox.
 
