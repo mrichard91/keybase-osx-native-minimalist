@@ -342,6 +342,7 @@ final class AppControllerTests: XCTestCase {
         await controller.connect()
         XCTAssertEqual(window.accountLabel.stringValue, "@alice")
         XCTAssertEqual(window.composer.string, "keep this draft")
+        XCTAssertEqual(window.sidebar.selectedRow, 0)
         XCTAssertFalse(window.composer.undoManager?.canUndo == true)
         await chat.changeAccount("bob")
         await controller.connect()

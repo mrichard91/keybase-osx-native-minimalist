@@ -1,5 +1,27 @@
 # Validation record
 
+## November 30, 2026 review fixes
+
+A read-through of the frontend and the build/release scripts led to four small
+fixes. Unverifiable messages now stay in thread order instead of moving to the
+top of a page. A conversation restored after reconnecting is highlighted in the
+sidebar. The bundled manifest and notices are installed world-readable rather
+than with the 0600 mode of their temporary build files, so a second account on
+the same Mac can verify the backend. The release checksum file records a bare
+file name, so it verifies beside a download.
+
+Local checks passed 97 Swift tests and 50 build/release-policy fixtures. The app
+was rebuilt with the pinned backend; the surface and vulnerability gates, the
+package check and the packaged self-check passed, and the installed manifest and
+notices have mode 0644.
+
+Not covered: the backend policy and offline crypto suites were left to CI, the
+Developer ID/notarization path was not run because no distribution identity is
+installed on the build machine, and no published release exists yet. The app was
+not launched from a downloaded, quarantined copy on a second Mac. A read-only
+review of the backend patch was also done; its findings are not addressed by
+these changes. No live account was used.
+
 ## November 12, 2026 hardening checks
 
 Three changes followed a source review: the Go pin moved to 1.27.4, the backend

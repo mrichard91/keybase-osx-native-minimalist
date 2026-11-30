@@ -47,5 +47,6 @@ check_source
 ARCH="$(go env GOARCH)"
 ARCHIVE="$PROJECT_ROOT/build/release/Keybase-Minimal-macOS-$ARCH-${REVISION:0:12}.zip"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
-/usr/bin/shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
+# Record the bare file name so the checksum verifies beside the download.
+(cd "$(dirname "$ARCHIVE")" && /usr/bin/shasum -a 256 "$(basename "$ARCHIVE")") > "$ARCHIVE.sha256"
 printf 'Notarized release artifact: %s\n' "$ARCHIVE"

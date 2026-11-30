@@ -75,7 +75,9 @@ arguments. The release path validates Apple's certificate chain, secure
 timestamps and matching signer teams, runs the packaged self-check, notarizes,
 staples and assesses the app before writing the final versioned archive. Source
 identity and cleanliness are rechecked so a branch change cannot mislabel the
-tested artifact.
+tested artifact. The archive and its `.sha256` file are written to
+`build/release/`; the checksum names the bare archive so `shasum -a 256 -c`
+works beside a download. Publish only that notarized pair as release assets.
 
 ## Verification scope
 

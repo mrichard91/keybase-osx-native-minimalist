@@ -108,7 +108,11 @@ def assemble(project: Path, binary_directory: Path, output: Path, *, verify,
             }
             for source, name in files.items():
                 regular_file(source)
-                shutil.copy2(source, stage / "Contents" / name)
+                target = stage / "Contents" / name
+                shutil.copy2(source, target)
+                # Build outputs made with mktemp are 0600. Another account on
+                # the same Mac must be able to read the manifest it verifies.
+                target.chmod(0o755 if name.startswith(("MacOS/", "Helpers/")) else 0o644)
             resource = "KeybaseMinimal_MinimalCore.bundle"
             copy_resource_bundle(binary_directory / resource, stage / "Contents/Resources" / resource)
             minimum = (project / ".macos-version").read_text().strip()

@@ -193,10 +193,14 @@ enum ChatDecoder {
             throw KeybaseClientError.invalidReply
         }
         var seen = Set<UInt32>()
-        var messages: [Message] = []
+        // The official API lists a thread newest first. An unverifiable entry
+        // carries no message ID, so it keeps its place directly below the
+        // newer message it followed instead of moving to the top of the page.
+        var entries: [(key: UInt32, index: Int, message: Message)] = []
+        var anchor = UInt32.max
         for (index, wrapper) in raw.enumerated() {
             if wrapper["error"] != nil {
-                messages.append(Message(id: "error-\(index)", sender: "system", body: "[Message could not be verified or decrypted]", timestamp: nil, isNotice: true))
+                entries.append((anchor, index, Message(id: "error-\(index)", sender: "system", body: "[Message could not be verified or decrypted]", timestamp: nil, isNotice: true)))
                 continue
             }
             guard let item = wrapper["msg"] as? [String: Any],
@@ -239,9 +243,11 @@ enum ChatDecoder {
                 default: body = "[Unsupported message omitted]"; notice = true
                 }
             }
-            messages.append(Message(id: String(id), sender: sender, body: body, timestamp: timestamp, isNotice: notice))
+            anchor = id
+            entries.append((id, index, Message(id: String(id), sender: sender, body: body, timestamp: timestamp, isNotice: notice)))
         }
-        messages.sort { (UInt32($0.id) ?? 0) < (UInt32($1.id) ?? 0) }
+        entries.sort { $0.key != $1.key ? $0.key < $1.key : $0.index > $1.index }
+        let messages = entries.map(\.message)
         var next: String?
         var hasMore = false
         if let pagination = dictionary["pagination"] as? [String: Any] {

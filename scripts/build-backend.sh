@@ -176,6 +176,7 @@ manifest = dict(schemaVersion=1, policy=1, upstream=sys.argv[4], repository=sys.
                 patchSHA256=sys.argv[5], officialGoVersion=sys.argv[6], goOS=sys.argv[7], goArch=sys.argv[8])
 pathlib.Path(sys.argv[1]).write_text(json.dumps(manifest, indent=2) + '\n')
 PY
+chmod 644 "$TEMP_MANIFEST" "$TEMP_NOTICES"
 mv -f "$TEMP_BINARY" "$OUTPUT_ROOT/keybase-minimalist"
 TEMP_BINARY=""
 mv -f "$TEMP_MANIFEST" "$OUTPUT_ROOT/backend.json"
