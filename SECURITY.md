@@ -16,7 +16,7 @@ A locally ad-hoc-signed build establishes integrity, not a publisher identity;
 public distribution still needs Developer ID signing and notarization.
 
 The backend uses separate `keybase-minimalist` configuration, cache, runtime,
-socket, and Keychain service names. Its device must be provisioned through the
+socket, log-directory and Keychain service names. Its device must be provisioned through the
 official account flow. It does not copy the original application's secrets.
 The app is not App Sandbox isolated; hardened runtime alone is not a sandbox.
 
@@ -68,7 +68,8 @@ The app is not App Sandbox isolated; hardened runtime alone is not a sandbox.
   or generate an image. GIF, PNG, TIFF and CR2 decoder packages
   and initialization symbols are absent from the rebuilt backend.
 - Password and paper-key responses use the official CLI's interactive terminal
-  flow. Account responses always use a masked input field, and terminal echo is
+  flow. `--pinentry none` keeps the CLI from executing an external pinentry
+  program. Account responses always use a masked input field, and terminal echo is
   suppressed. App and CLI process memory are not guaranteed to be securely erased.
 
 ## Remaining surface and acceptance
@@ -76,7 +77,9 @@ The app is not App Sandbox isolated; hardened runtime alone is not a sandbox.
 The backend still parses official encrypted protocol and typed message metadata,
 including metadata for unsupported attachment kinds, to preserve authentication
 and message-chain verification. Not every unused pure-Go dependency has been
-removed. Official networking, caches, key storage, and key-maintenance operations
+removed. The msgpack decoder is built with its `safe` tag, which avoids its
+`unsafe` pointer fast path but does not limit decoded sizes or nesting; other
+retained packages still use `unsafe`. Official networking, caches, key storage, and key-maintenance operations
 remain. The standard-library JPEG decoder is still linked through the official
 OpenPGP packet package's photo-encoding helper; that dependency has not been
 modified. Review of the selected production source found no current caller of the

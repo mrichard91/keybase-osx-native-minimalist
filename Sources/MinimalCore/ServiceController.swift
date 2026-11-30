@@ -43,7 +43,7 @@ public final class ServiceController: @unchecked Sendable {
             self.child = nil
         }
         try validator(executable)
-        let arguments = [executable.path, "--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist", "service"]
+        let arguments = [executable.path] + KeybaseClient.arguments + ["service"]
         child = try registry.launch {
             var pid: pid_t = 0
             let result = withCStringArray(arguments) { argv in

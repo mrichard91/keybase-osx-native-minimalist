@@ -1123,6 +1123,101 @@ index 0000000..93ca532
 +	require.ErrorIs(t, err, errMinimalistBotRouting)
 +	require.Equal(t, &botUID, msg.ClientHeader.BotUID, "stale/invalid bot recipient must not become a normal group post")
 +}
+diff --git a/go/chat/minimalist_ephemeral_test.go b/go/chat/minimalist_ephemeral_test.go
+new file mode 100644
+index 0000000..0869c5d
+--- /dev/null
++++ b/go/chat/minimalist_ephemeral_test.go
+@@ -0,0 +1,89 @@
++//go:build minimalist
++
++package chat
++
++import (
++	"context"
++	"errors"
++	"testing"
++
++	"github.com/keybase/client/go/chat/globals"
++	"github.com/keybase/client/go/chat/utils"
++	"github.com/keybase/client/go/gregor"
++	"github.com/keybase/client/go/libkb"
++	"github.com/keybase/client/go/protocol/chat1"
++	"github.com/keybase/client/go/protocol/gregor1"
++	"github.com/stretchr/testify/require"
++)
++
++type minimalistGregorState struct {
++	libkb.GregorState
++	state gregor1.State
++	err   error
++}
++
++func (s minimalistGregorState) State(context.Context) (gregor.State, error) { return s.state, s.err }
++
++// The lifetime decision is the official one. Boxer, network and storage are
++// absent: a rejected message never reaches them.
++func TestMinimalistDisappearingConversationFailsClosedBeforeBoxing(t *testing.T) {
++	tc := libkb.SetupTest(t, "minimalist-ephemeral", 1)
++	defer tc.Cleanup()
++	g := globals.NewContext(tc.G, &globals.ChatContext{})
++	official := func(c chat1.ConversationLocal) (*gregor1.DurationSec, error) {
++		return utils.EphemeralLifetimeFromConv(context.Background(), g, c)
++	}
++	exploding := chat1.NewRetentionPolicyWithEphemeral(chat1.RpEphemeral{Age: 60})
++	retain := chat1.NewRetentionPolicyWithRetain(chat1.RpRetain{})
++	convID := chat1.ConversationID([]byte{1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 28, 29, 30, 31, 32})
++	conv := func(convRetention, teamRetention *chat1.RetentionPolicy) *chat1.ConversationLocal {
++		return &chat1.ConversationLocal{
++			Info:          chat1.ConversationInfoLocal{Id: convID, Triple: chat1.ConversationIDTriple{TopicType: chat1.TopicType_CHAT}},
++			ConvRetention: convRetention, TeamRetention: teamRetention,
++		}
++	}
++	timer := gregor1.State{Items_: []gregor1.ItemAndMetadata{{
++		Md_:   &gregor1.Metadata{},
++		Item_: &gregor1.Item{Category_: gregor1.Category("exploding:" + convID.String()), Body_: gregor1.Body("30")},
++	}}}
++	otherTimer := gregor1.State{Items_: []gregor1.ItemAndMetadata{{
++		Md_:   &gregor1.Metadata{},
++		Item_: &gregor1.Item{Category_: gregor1.Category("exploding:ffff"), Body_: gregor1.Body("30")},
++	}}}
++	text := minimalistTextMessage("hello")
++
++	tc.G.GregorState = minimalistGregorState{}
++	require.NoError(t, minimalistRequirePermanent(text, conv(nil, nil), official))
++	require.NoError(t, minimalistRequirePermanent(text, conv(&retain, &retain), official))
++	require.NoError(t, minimalistRequirePermanent(text, nil, official), "first message of a new conversation")
++	// Conversation retention overrides team retention, as in the official client.
++	require.NoError(t, minimalistRequirePermanent(text, conv(&retain, &exploding), official))
++	require.ErrorIs(t, minimalistRequirePermanent(text, conv(&exploding, nil), official), errMinimalistEphemeral)
++	require.ErrorIs(t, minimalistRequirePermanent(text, conv(nil, &exploding), official), errMinimalistEphemeral)
++
++	// A timer set from another device is account state, not a local preference.
++	tc.G.GregorState = minimalistGregorState{state: otherTimer}
++	require.NoError(t, minimalistRequirePermanent(text, conv(nil, nil), official))
++	tc.G.GregorState = minimalistGregorState{state: timer}
++	require.ErrorIs(t, minimalistRequirePermanent(text, conv(nil, nil), official), errMinimalistEphemeral)
++
++	// Membership changes are not disappearing messages and stay available.
++	join := chat1.MessagePlaintext{
++		ClientHeader: chat1.MessageClientHeader{Conv: chat1.ConversationIDTriple{TopicType: chat1.TopicType_CHAT}, MessageType: chat1.MessageType_JOIN},
++		MessageBody:  chat1.NewMessageBodyWithJoin(chat1.MessageJoin{}),
++	}
++	require.NoError(t, minimalistRequirePermanent(join, conv(&exploding, nil), official))
++
++	// Unknown must not become a permanent message in a disappearing thread.
++	tc.G.GregorState = minimalistGregorState{err: errors.New("synthetic state failure")}
++	require.ErrorIs(t, minimalistRequirePermanent(text, conv(nil, nil), official), errMinimalistEphemeralUnknown)
++	require.ErrorIs(t, minimalistRequirePermanent(text, conv(&exploding, nil), official), errMinimalistEphemeralUnknown)
++
++	// A lifetime already on the header is refused without any lookup.
++	stamped := minimalistTextMessage("hello")
++	stamped.ClientHeader.EphemeralMetadata = &chat1.MsgEphemeralMetadata{Lifetime: 60}
++	require.ErrorIs(t, minimalistRequirePermanent(stamped, nil, func(chat1.ConversationLocal) (*gregor1.DurationSec, error) {
++		t.Fatal("lookup ran for a message that already carries a lifetime")
++		return nil, nil
++	}), errMinimalistEphemeral)
++}
 diff --git a/go/chat/minimalist_images_test.go b/go/chat/minimalist_images_test.go
 new file mode 100644
 index 0000000..a18591a
@@ -1174,10 +1269,10 @@ index 0000000..a18591a
 +}
 diff --git a/go/chat/minimalist_policy.go b/go/chat/minimalist_policy.go
 new file mode 100644
-index 0000000..35687d3
+index 0000000..25600ec
 --- /dev/null
 +++ b/go/chat/minimalist_policy.go
-@@ -0,0 +1,73 @@
+@@ -0,0 +1,104 @@
 +package chat
 +
 +import (
@@ -1186,11 +1281,16 @@ index 0000000..35687d3
 +
 +	"github.com/keybase/client/go/libkb"
 +	"github.com/keybase/client/go/protocol/chat1"
++	"github.com/keybase/client/go/protocol/gregor1"
 +)
 +
 +var errMinimalistBotRouting = errors.New("message not sent: restricted-bot routing is disabled in the minimalist client")
 +
 +var errMinimalistUnsupported = errors.New("operation disabled in minimalist backend: only private ASCII text chat is supported")
++
++var errMinimalistEphemeral = errors.New("message not sent: this conversation uses disappearing messages, which the minimalist client does not send")
++
++var errMinimalistEphemeralUnknown = errors.New("message not sent: could not confirm that this conversation does not use disappearing messages")
 +
 +// This policy is fixed at compile time. A command-line flag or account setting
 +// cannot enable rich message processing in the minimalist service.
@@ -1218,6 +1318,32 @@ index 0000000..35687d3
 +		if ch != '\n' && (ch < 32 || ch > 126) {
 +			return errMinimalistUnsupported
 +		}
++	}
++	return nil
++}
++
++// The official sender attaches an exploding lifetime after the caller's header
++// has been validated: from conversation or team retention, or from a timer that
++// another device stored for the account. It also sends a permanent message when
++// that lookup fails. Decide here instead, before any boxing: this backend sends
++// neither a disappearing message nor a permanent one into a disappearing thread.
++func minimalistRequirePermanent(msg chat1.MessagePlaintext, conv *chat1.ConversationLocal,
++	lifetime func(chat1.ConversationLocal) (*gregor1.DurationSec, error)) error {
++	if !libkb.IsMinimalistBuild {
++		return nil
++	}
++	if msg.ClientHeader.EphemeralMetadata != nil {
++		return errMinimalistEphemeral
++	}
++	if conv == nil || !chat1.IsEphemeralNonSupersederType(msg.ClientHeader.MessageType) {
++		return nil
++	}
++	required, err := lifetime(*conv)
++	if err != nil {
++		return errMinimalistEphemeralUnknown
++	}
++	if required != nil {
++		return errMinimalistEphemeral
 +	}
 +	return nil
 +}
@@ -1410,7 +1536,7 @@ index f2891bf..c8419c6 100644
  			if pushErr == nil {
  				decmsg, pushErr = g.getReplyMessage(ctx, uid, conv, decmsg)
 diff --git a/go/chat/sender.go b/go/chat/sender.go
-index dfd7c04..2ebfcf6 100644
+index dfd7c04..3c1a51b 100644
 --- a/go/chat/sender.go
 +++ b/go/chat/sender.go
 @@ -593,6 +593,9 @@ func (s *BlockingSender) handleReplyTo(ctx context.Context, uid gregor1.UID, con
@@ -1448,7 +1574,32 @@ index dfd7c04..2ebfcf6 100644
  		}
  
  		// Handle cross team emoji
-@@ -944,9 +952,11 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
+@@ -892,6 +900,12 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
+ 			return res, err
+ 		}
+ 
++		if err := minimalistRequirePermanent(msg, conv, func(c chat1.ConversationLocal) (*gregor1.DurationSec, error) {
++			return utils.EphemeralLifetimeFromConv(ctx, s.G(), c)
++		}); err != nil {
++			s.Debug(ctx, "Prepare: %s", err)
++			return res, err
++		}
+ 		if !conv.GetTopicType().EphemeralAllowed() {
+ 			if msg.EphemeralMetadata() != nil {
+ 				return res, fmt.Errorf("%v messages cannot be ephemeral", conv.GetTopicType())
+@@ -924,6 +938,11 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
+ 		}
+ 	}
+ 
++	// An edit or deletion inherits the lifetime of the message it supersedes.
++	if libkb.IsMinimalistBuild && msg.EphemeralMetadata() != nil {
++		return res, errMinimalistEphemeral
++	}
++
+ 	// Make sure it is a proper length
+ 	if err := msgchecker.CheckMessagePlaintext(msg); err != nil {
+ 		s.Debug(ctx, "Prepare: error checking message plaintext: %s", err)
+@@ -944,9 +963,11 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
  	// handle mentions
  	var atMentions []gregor1.UID
  	var chanMention chat1.ChannelMention
@@ -1463,7 +1614,7 @@ index dfd7c04..2ebfcf6 100644
  	}
  
  	// encrypt the message
-@@ -1007,7 +1017,22 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
+@@ -1007,7 +1028,22 @@ func (s *BlockingSender) Prepare(ctx context.Context, plaintext chat1.MessagePla
  func (s *BlockingSender) applyTeamBotSettings(ctx context.Context, uid gregor1.UID,
  	msg *chat1.MessagePlaintext, convID *chat1.ConversationID, membersType chat1.ConversationMembersType,
  	atMentions []gregor1.UID, opts chat1.SenderPrepareOptions,
@@ -1487,7 +1638,7 @@ index dfd7c04..2ebfcf6 100644
  	// no bots in KBFS convs
  	if membersType == chat1.ConversationMembersType_KBFS {
  		return nil, nil
-@@ -1063,7 +1088,6 @@ func (s *BlockingSender) applyTeamBotSettings(ctx context.Context, uid gregor1.U
+@@ -1063,7 +1099,6 @@ func (s *BlockingSender) applyTeamBotSettings(ctx context.Context, uid gregor1.U
  		mentionMap[uid.String()] = struct{}{}
  	}
  
@@ -1495,7 +1646,7 @@ index dfd7c04..2ebfcf6 100644
  	for uv, botSettings := range teamBotSettings {
  		botUID := gregor1.UID(uv.Uid.ToBytes())
  
-@@ -1170,6 +1194,9 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
+@@ -1170,6 +1205,9 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
  		s.Debug(ctx, "Send: error getting conversation metadata: %v", err)
  		return nil, nil, err
  	}
@@ -1505,7 +1656,7 @@ index dfd7c04..2ebfcf6 100644
  	s.Debug(ctx, "Send: uid: %s in conversation %s (tlfName: %s) with status: %v", sender,
  		conv.GetConvID(), conv.Info.TlfName, conv.ReaderInfo.Status)
  
-@@ -1320,7 +1347,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
+@@ -1320,7 +1358,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
  		s.Debug(ctx, "Send: failed to update inbox: %s", err)
  	}
  	// Send up to frontend
@@ -1514,7 +1665,7 @@ index dfd7c04..2ebfcf6 100644
  		unboxedMsg, err = NewReplyFiller(s.G()).FillSingle(ctx, boxed.ClientHeader.Sender, convID,
  			unboxedMsg)
  		if err != nil {
-@@ -1336,7 +1363,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
+@@ -1336,7 +1374,7 @@ func (s *BlockingSender) Send(ctx context.Context, convID chat1.ConversationID,
  		s.G().ActivityNotifier.Activity(ctx, boxed.ClientHeader.Sender, conv.GetTopicType(), &activity,
  			chat1.ChatActivitySource_LOCAL)
  	}
@@ -2202,10 +2353,21 @@ index bf9ce81..8f49a15 100644
  		// Append DevelName so that tests won't clobber each
  		// other's keychain entries on shutdown.
 diff --git a/go/libkb/home.go b/go/libkb/home.go
-index b23d036..e22a0ea 100644
+index b23d036..9089e8f 100644
 --- a/go/libkb/home.go
 +++ b/go/libkb/home.go
-@@ -409,6 +409,9 @@ func (w Win32) MobileSharedHome(emptyOk bool) string {
+@@ -257,6 +257,10 @@ func (d Darwin) LogDir() string {
+ 	dirs := []string{d.Home(false), "Library", "Logs"}
+ 	if runMode != ProductionRunMode {
+ 		dirs = append(dirs, appName+toUpper(string(runMode)))
++	} else if IsMinimalistBuild {
++		// The official production client logs directly into ~/Library/Logs.
++		// Keep this backend's files, which can name the account, out of it.
++		dirs = append(dirs, appName)
+ 	}
+ 	return filepath.Join(dirs...)
+ }
+@@ -409,6 +413,9 @@ func (w Win32) MobileSharedHome(emptyOk bool) string {
  func NewHomeFinder(appName string, getHomeFromCmd ConfigGetter, getHomeFromConfig ConfigGetter, getMobileSharedHome ConfigGetter,
  	osname string, getRunMode RunModeGetter, getLog LogGetter, getenv EnvGetter,
  ) HomeFinder {
@@ -2425,7 +2587,7 @@ index 0000000..4b2fc1d
 +}
 diff --git a/go/libkb/minimalist_test.go b/go/libkb/minimalist_test.go
 new file mode 100644
-index 0000000..b51dd37
+index 0000000..dc9d3c3
 --- /dev/null
 +++ b/go/libkb/minimalist_test.go
 @@ -0,0 +1,20 @@
@@ -2440,7 +2602,7 @@ index 0000000..b51dd37
 +
 +func TestMinimalistSeparateStorageNamespace(t *testing.T) {
 +	env := newEnv(AppConfig{HomeDir: t.TempDir(), RunMode: ProductionRunMode}, nil, "darwin", nil)
-+	for _, path := range []string{env.GetConfigDir(), env.GetDataDir(), env.GetRuntimeDir()} {
++	for _, path := range []string{env.GetConfigDir(), env.GetDataDir(), env.GetRuntimeDir(), env.GetLogDir()} {
 +		if !strings.Contains(strings.ToLower(path), "keybase-minimalist") {
 +			t.Fatalf("storage not isolated: %s", path)
 +		}
@@ -2714,10 +2876,10 @@ index ae3b46e..6ff5dce 100644
  		if gcErr := d.tryGregordConnect(); gcErr != nil {
 diff --git a/go/service/minimalist.go b/go/service/minimalist.go
 new file mode 100644
-index 0000000..4b812b4
+index 0000000..07f9cf7
 --- /dev/null
 +++ b/go/service/minimalist.go
-@@ -0,0 +1,305 @@
+@@ -0,0 +1,309 @@
 +package service
 +
 +import (
@@ -2789,7 +2951,11 @@ index 0000000..4b812b4
 +	p.Methods["minimalistNewConversationLocal"] = minimalistAccountMethod(g,
 +		func(a chat1.MinimalistNewConversationLocalArg) string { return a.ExpectedAccount },
 +		func(ctx context.Context, a chat1.MinimalistNewConversationLocalArg) (any, error) {
-+			if a.Arg.TlfVisibility != keybase1.TLFVisibility_PRIVATE || a.Arg.TopicType != chat1.TopicType_CHAT {
++			// Only a direct message or group may be opened. A team name with a
++			// topic would create a channel and announce it in #general.
++			if a.Arg.TlfVisibility != keybase1.TLFVisibility_PRIVATE || a.Arg.TopicType != chat1.TopicType_CHAT ||
++				a.Arg.MembersType != chat1.ConversationMembersType_IMPTEAMNATIVE ||
++				(a.Arg.TopicName != nil && *a.Arg.TopicName != "") {
 +				return nil, errMinimalistDisabled
 +			}
 +			return handler.NewConversationLocal(ctx, a.Arg)
@@ -3025,10 +3191,10 @@ index 0000000..4b812b4
 +}
 diff --git a/go/service/minimalist_account_test.go b/go/service/minimalist_account_test.go
 new file mode 100644
-index 0000000..312c40b
+index 0000000..4d50dd3
 --- /dev/null
 +++ b/go/service/minimalist_account_test.go
-@@ -0,0 +1,85 @@
+@@ -0,0 +1,109 @@
 +//go:build minimalist
 +
 +package service
@@ -3085,7 +3251,8 @@ index 0000000..312c40b
 +	}{
 +		{"minimalistPostLocal", func(name string) any { return &[1]chat1.MinimalistPostLocalArg{{ExpectedAccount: name}} }},
 +		{"minimalistNewConversationLocal", func(name string) any {
-+			return &[1]chat1.MinimalistNewConversationLocalArg{{ExpectedAccount: name, Arg: chat1.NewConversationLocalArg{TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE}}}
++			return &[1]chat1.MinimalistNewConversationLocalArg{{ExpectedAccount: name, Arg: chat1.NewConversationLocalArg{TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE,
++				MembersType: chat1.ConversationMembersType_IMPTEAMNATIVE}}}
 +		}},
 +		{"minimalistMarkAsReadLocal", func(name string) any { return &[1]chat1.MinimalistMarkAsReadLocalArg{{ExpectedAccount: name}} }},
 +		{"minimalistJoinConversationByIDLocal", func(name string) any {
@@ -3106,6 +3273,29 @@ index 0000000..312c40b
 +		release, err := m.AcquireMinimalistAccount("alice")
 +		require.NoError(t, err)
 +		release()
++	}
++	// A new conversation is a direct message or group. Team channels, public
++	// or non-chat topics never reach the official handler, even for the
++	// verified account.
++	channel := "new-channel"
++	for name, arg := range map[string]chat1.NewConversationLocalArg{
++		"team channel": {TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE,
++			MembersType: chat1.ConversationMembersType_TEAM, TopicName: &channel},
++		"team default channel": {TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE,
++			MembersType: chat1.ConversationMembersType_TEAM},
++		"named group topic": {TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE,
++			MembersType: chat1.ConversationMembersType_IMPTEAMNATIVE, TopicName: &channel},
++		"legacy folder": {TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PRIVATE},
++		"public": {TopicType: chat1.TopicType_CHAT, TlfVisibility: keybase1.TLFVisibility_PUBLIC,
++			MembersType: chat1.ConversationMembersType_IMPTEAMNATIVE},
++		"non-chat topic": {TopicType: chat1.TopicType_DEV, TlfVisibility: keybase1.TLFVisibility_PRIVATE,
++			MembersType: chat1.ConversationMembersType_IMPTEAMNATIVE},
++	} {
++		calls := spy.calls
++		_, err := p.Methods["minimalistNewConversationLocal"].Handler(context.Background(),
++			&[1]chat1.MinimalistNewConversationLocalArg{{ExpectedAccount: "alice", Arg: arg}})
++		require.ErrorIs(t, err, errMinimalistDisabled, name)
++		require.Equal(t, calls, spy.calls, name)
 +	}
 +	ctx, cancel := context.WithCancel(context.Background())
 +	cancel()

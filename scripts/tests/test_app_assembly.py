@@ -53,6 +53,17 @@ class AssemblyTests(unittest.TestCase):
         self.assertFalse((output / "Contents/Resources/Unrelated.bundle").exists())
         self.assertEqual((backup / "Contents/Resources/stale-fixture").read_bytes(), b"INERT FIXTURE")
 
+    def test_private_build_outputs_become_readable_by_other_accounts(self):
+        for name in ("backend.json", "THIRD-PARTY-NOTICES.txt", "keybase-minimalist"):
+            (self.project / "build/backend" / name).chmod(0o600)
+        output, _ = self.assemble()
+        modes = {name: (output / "Contents" / name).stat().st_mode & 0o777
+                 for name in ("Resources/backend.json", "Resources/THIRD-PARTY-NOTICES.txt",
+                              "Resources/PROJECT-LICENSE.txt", "Helpers/keybase-minimalist", "MacOS/KeybaseMinimal")}
+        self.assertEqual(modes, {"Resources/backend.json": 0o644, "Resources/THIRD-PARTY-NOTICES.txt": 0o644,
+                                 "Resources/PROJECT-LICENSE.txt": 0o644, "Helpers/keybase-minimalist": 0o755,
+                                 "MacOS/KeybaseMinimal": 0o755})
+
     def test_failed_verification_preserves_previous_output(self):
         def reject(_):
             raise ValueError("synthetic verification failure")

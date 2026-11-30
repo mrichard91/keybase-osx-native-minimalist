@@ -50,7 +50,7 @@ and some unused Go dependencies; see [the security model](SECURITY.md).
 
 Targets macOS 13+, with Swift 6/Xcode 16+, Git, Python 3, and a Go installation
 supporting automatic toolchain selection. `.go-version` pins the security-patched
-Go 1.27.3 toolchain; Go checksum-verifies its download. Builds fetch the pinned
+Go 1.27.4 toolchain; Go checksum-verifies its download. Builds fetch the pinned
 official source and verified modules, then scan the compiled backend's module
 versions against current vulnerability data. Network access is required. The
 first build takes several minutes. Packaging checks every executable slice
@@ -110,8 +110,9 @@ encryption or posting, rather than changing recipients or triggering the bot.
 ## Deliberate limits
 
 The app does not administer teams, manage devices, download attachments, search
-all history, render disappearing messages, or expose every administrative CLI
-command. Existing team membership and Keybase's account infrastructure remain
+all history, render or send disappearing messages, or expose every
+administrative CLI command. A send into a conversation that uses disappearing
+messages is refused and the draft is kept. Existing team membership and Keybase's account infrastructure remain
 prerequisites. Account input is ASCII too; use device approval or an ASCII paper
 key if your existing password contains unsupported characters.
 

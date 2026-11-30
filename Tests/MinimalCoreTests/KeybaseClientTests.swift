@@ -181,6 +181,19 @@ final class KeybaseClientTests: XCTestCase {
         XCTAssertEqual(page.messages.map(\.body), ["[Disappearing message omitted]", "[Message from a revoked device hidden]"])
     }
 
+    func testUnverifiableMessagesKeepTheirPlaceInTheThread() throws {
+        // Newest first, as the official API lists a thread.
+        let unverifiable: [String: Any] = ["error": "could not decrypt"]
+        let page = try ChatDecoder.page(from: ["messages": [unverifiable, rawMessage(id: 10), unverifiable,
+                                                             unverifiable, rawMessage(id: 8)]],
+                                        conversationID: testConversationID)
+        XCTAssertEqual(page.messages.map(\.id), ["8", "error-3", "error-2", "10", "error-0"])
+        XCTAssertEqual(page.messages.map(\.isNotice), [false, true, true, false, true])
+        let onlyErrors = try ChatDecoder.page(from: ["messages": [unverifiable, unverifiable]],
+                                              conversationID: testConversationID)
+        XCTAssertEqual(onlyErrors.messages.map(\.id), ["error-1", "error-0"])
+    }
+
     func testCrossConversationAndMalformedIDsFailClosed() throws {
         XCTAssertThrowsError(try ChatDecoder.page(from: ["messages": [rawMessage(id: 1)]], conversationID: String(repeating: "b", count: 64)))
         var value = rawMessage(id: 1)
@@ -204,6 +217,9 @@ final class KeybaseClientTests: XCTestCase {
         XCTAssertEqual(pagination["next"] as? String, "b2xk")
         let args = await commands.recordedArguments()
         XCTAssertEqual(args[1], KeybaseClient.arguments + ["chat", "api"])
+        // Literal on purpose: no external pinentry program may be executed.
+        XCTAssertEqual(args[1], ["--no-auto-fork", "--no-debug", "--app-start-mode", "minimalist",
+                                 "--pinentry", "none", "chat", "api"])
     }
 
     func testReadFollowsOfficialPaginationWithOmittedLast() async throws {

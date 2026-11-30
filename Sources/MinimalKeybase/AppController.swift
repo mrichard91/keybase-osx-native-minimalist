@@ -166,6 +166,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             if recovery?.account == account, let selectedID = recovery?.selectedID,
                let conversation = window.conversations.first(where: { $0.id == selectedID }) {
                 select(conversation)
+                // The inbox above was loaded with nothing selected. Highlight
+                // the restored conversation without reporting a new selection.
+                window.replaceConversations(window.conversations, selectedID: conversation.id)
             }
             disconnectedDrafts = nil
             status(backend.connectedMessage(account: account))
