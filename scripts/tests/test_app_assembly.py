@@ -1,5 +1,6 @@
 import importlib.util
 from pathlib import Path
+import plistlib
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -58,6 +59,30 @@ class AssemblyTests(unittest.TestCase):
             raise ValueError("synthetic verification failure")
         with self.assertRaisesRegex(ValueError, "synthetic verification"):
             self.assemble(verify=reject)
+        self.assert_old_untouched()
+
+    def test_provenance_is_embedded_before_signing_and_direct_assembly_is_unknown(self):
+        captured = {assembly.build_info.REVISION_KEY: "a" * 40, assembly.build_info.STATE_KEY: "modified"}
+        def verify(stage):
+            info = plistlib.loads((stage / "Contents/Info.plist").read_bytes())
+            self.assertEqual(info["CFBundleShortVersionString"], "0.1.0")
+            self.assertEqual({key: info[key] for key in captured}, captured)
+        with patch.object(assembly.build_info, "capture", return_value=captured):
+            assembly.assemble(self.project, self.binaries, self.output, verify=verify,
+                              is_active=lambda _: False, source_info=captured)
+        def verify_unknown(stage):
+            info = plistlib.loads((stage / "Contents/Info.plist").read_bytes())
+            self.assertEqual(info[assembly.build_info.STATE_KEY], "unavailable")
+            self.assertNotIn(assembly.build_info.REVISION_KEY, info)
+        self.assemble(verify=verify_unknown)
+
+    def test_changed_revision_preserves_previous_output(self):
+        captured = {assembly.build_info.REVISION_KEY: "a" * 40, assembly.build_info.STATE_KEY: "clean"}
+        current = {assembly.build_info.REVISION_KEY: "b" * 40, assembly.build_info.STATE_KEY: "clean"}
+        with patch.object(assembly.build_info, "capture", return_value=current):
+            with self.assertRaisesRegex(ValueError, "Source revision changed"):
+                assembly.assemble(self.project, self.binaries, self.output, verify=lambda _: None,
+                                  is_active=lambda _: False, source_info=captured)
         self.assert_old_untouched()
 
     def test_failed_publication_restores_previous_output(self):

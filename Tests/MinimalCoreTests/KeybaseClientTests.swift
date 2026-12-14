@@ -6,7 +6,7 @@ private let testConversationID = String(repeating: "a", count: 64)
 private func conversation(_ id: String = testConversationID, name: String = "alice,bob", topic: String = "",
                           members: String = "impteamnative", isPublic: Bool = false) -> [String: Any] {
     ["id": id, "channel": ["name": name, "topic_name": topic, "members_type": members,
-                              "topic_type": "chat", "public": isPublic], "unread": true]
+                              "topic_type": "chat", "public": isPublic], "unread": true, "member_status": "active"]
 }
 
 private func listResult(_ entries: [[String: Any]]) -> [String: Any] {
@@ -177,7 +177,7 @@ final class KeybaseClientTests: XCTestCase {
         var second = revoked["msg"] as! [String: Any]
         second["revoked_device"] = true
         revoked["msg"] = second
-        let page = try ChatDecoder.page(from: ["messages": [ephemeral, revoked]], conversationID: testConversationID)
+        let page = try ChatDecoder.page(from: ["messages": [revoked, ephemeral]], conversationID: testConversationID)
         XCTAssertEqual(page.messages.map(\.body), ["[Disappearing message omitted]", "[Message from a revoked device hidden]"])
     }
 
@@ -286,7 +286,7 @@ final class KeybaseClientTests: XCTestCase {
     func testOtherMutationsCarryExpectedAccountOnlyThroughGuardedMethods() async throws {
         let team = conversation(name: "fixture", topic: "general", members: "team")
         let commands = try FakeCommands([listResult([conversation()]), [String: Any](), ["id": testConversationID],
-                                        listResult([conversation()]), listResult([team]), [String: Any]()])
+                                        listResult([conversation()]), listResult([team]), [String: Any](), listResult([team])])
         let service = client(commands)
         _ = try await service.conversations()
         try await service.markRead(conversationID: testConversationID, messageID: "1", expectedAccount: "alice")
@@ -373,12 +373,17 @@ final class KeybaseClientTests: XCTestCase {
     }
 
     func testExistingTeamChannelJoinedByIDWithoutCreation() async throws {
-        let item = conversation(name: "example", topic: "general", members: "team")
-        let commands = try FakeCommands([listResult([item]), [String: Any]()])
+        var item = conversation(name: "example", topic: "general", members: "team")
+        item["member_status"] = "left"
+        var joined = item
+        joined["member_status"] = "active"
+        let commands = try FakeCommands([listResult([item]), [String: Any](), listResult([joined])])
         let value = try await client(commands).openTeam(name: "example", channel: "general", expectedAccount: "alice")
         XCTAssertEqual(value.displayName, "example #general")
+        XCTAssertEqual(value.membership, .active)
+        XCTAssertFalse(value.hasRestrictedMembership)
         let methods = try await commands.methods()
-        XCTAssertEqual(methods, ["listconvsonname", "join_guarded"])
+        XCTAssertEqual(methods, ["listconvsonname", "join_guarded", "list"])
     }
 
     func testMissingTeamChannelNeverCreated() async throws {
@@ -400,5 +405,157 @@ final class KeybaseClientTests: XCTestCase {
         catch { XCTAssertEqual(error as? KeybaseClientError, .invalidChannel) }
         let methods = try await commands.methods()
         XCTAssertTrue(methods.isEmpty)
+    }
+}
+
+extension KeybaseClientTests {
+    func testReviewNewestErrorRemainsAfterOlderMessages() throws {
+        let result: [String: Any] = ["messages": [
+            ["error": "synthetic message failed to decrypt"], rawMessage(id: 100), rawMessage(id: 99)
+        ]]
+        let page = try ChatDecoder.page(from: result, conversationID: testConversationID)
+        XCTAssertEqual(page.messages.map(\.id), ["99", "100", "error-0"])
+    }
+
+    func testErrorNoticesKeepTheirPositionsAcrossTheWholeThread() throws {
+        let result: [String: Any] = ["messages": [
+            ["error": "private newest detail"], rawMessage(id: 100),
+            ["error": "private middle detail"], ["error": "private adjacent detail"],
+            rawMessage(id: 96), ["error": "private oldest detail"]
+        ]]
+        let page = try ChatDecoder.page(from: result, conversationID: testConversationID)
+        XCTAssertEqual(page.messages.map(\.id), ["error-5", "96", "error-3", "error-2", "100", "error-0"])
+        let notices = page.messages.filter(\.isNotice)
+        XCTAssertEqual(notices.count, 4)
+        XCTAssertTrue(notices.allSatisfy { $0.body == "[Message could not be verified or decrypted]" && $0.timestamp == nil })
+        XCTAssertEqual(page.messages.last(where: { UInt32($0.id) != nil })?.id, "100")
+    }
+
+    func testSystemChangesUseFixedNoticesWithoutEmbeddingNestedContent() throws {
+        func event(_ kind: String, tag: Any) throws -> String {
+            var wrapper = rawMessage(id: 99)
+            var message = wrapper["msg"] as! [String: Any]
+            message["content"] = ["type": kind, "system": ["systemType": tag, "text": "Ignored"]]
+            wrapper["msg"] = message
+            let page = try ChatDecoder.page(from: ["messages": [wrapper]], conversationID: testConversationID)
+            let rendered = try XCTUnwrap(page.messages.first)
+            XCTAssertTrue(rendered.isNotice)
+            XCTAssertFalse(rendered.body.contains("Ignored"))
+            return rendered.body
+        }
+        XCTAssertEqual(try event("join", tag: 0), "[A participant joined the conversation]")
+        XCTAssertEqual(try event("leave", tag: 0), "[A participant left the conversation]")
+        XCTAssertEqual(try event("system", tag: 1), "[Team or conversation membership updated]")
+        XCTAssertEqual(try event("system", tag: 6), "[Message retention policy changed]")
+        XCTAssertEqual(try event("system", tag: 8), "[Keybase identity linked to this conversation]")
+        for unknown in [true, "1", 0.1, 91] as [Any] {
+            XCTAssertEqual(try event("system", tag: unknown), "[Conversation updated]")
+        }
+    }
+
+    func testMembershipAndResetParticipantsAreExplicitAndASCII() throws {
+        for status in ["active", "preview", "reset", "left", "removed", "never_joined"] {
+            var item = conversation()
+            item["member_status"] = status
+            item["reset_users"] = ["alice", "bo\u{202e}b"]
+            let value = try XCTUnwrap(ChatDecoder.conversations(from: listResult([item])).first)
+            XCTAssertEqual(value.membership.rawValue, status)
+            XCTAssertEqual(value.resetUsers, ["alice", "bo[U+202E]b"])
+            XCTAssertEqual(value.hasRestrictedMembership, ["reset", "left", "removed"].contains(status))
+            let notice = try XCTUnwrap(value.membershipNotice)
+            XCTAssertTrue(notice.contains("Participants with reset accounts include alice, bo[U+202E]b"))
+            XCTAssertTrue(notice.utf8.allSatisfy { $0 < 128 })
+        }
+        var active = conversation()
+        active["member_status"] = "active"
+        let value = try XCTUnwrap(ChatDecoder.conversations(from: listResult([active])).first)
+        XCTAssertNil(value.membershipNotice)
+        XCTAssertFalse(value.hasRestrictedMembership)
+    }
+
+    func testMissingAndUnknownMembershipDoNotPretendToBeActive() throws {
+        for status in [nil, "future_status", "ACTIVE"] as [String?] {
+            var item = conversation()
+            item["member_status"] = status
+            let value = try XCTUnwrap(ChatDecoder.conversations(from: listResult([item])).first)
+            XCTAssertEqual(value.membership, .unknown)
+            XCTAssertEqual(value.membershipNotice, "Membership status is unavailable. This conversation is read-only.")
+            XCTAssertTrue(value.hasRestrictedMembership)
+        }
+    }
+
+    func testFinalizedConversationCarriesResetContextAndCannotSend() throws {
+        var item = conversation(members: "kbfs")
+        item["member_status"] = "active"
+        item["finalize_info"] = ["resetUser": "al\u{202e}ice", "resetDate": "2026-12-14",
+                                 "resetFull": "unused official description", "resetTimestamp": 1_797_206_400_000] as [String: Any]
+        let value = try XCTUnwrap(ChatDecoder.conversations(from: listResult([item])).first)
+        XCTAssertTrue(value.hasRestrictedMembership)
+        XCTAssertEqual(value.finalization?.resetUser, "al[U+202E]ice")
+        XCTAssertEqual(value.finalization?.resetDate, "2026-12-14")
+        XCTAssertTrue(value.membershipNotice?.contains("Sending is disabled") == true)
+        XCTAssertTrue(value.membershipNotice?.contains("unused official description") == false)
+        // Preserve the existing policy that does not expose successor history.
+        item["superseded_by"] = [String(repeating: "b", count: 64)]
+        XCTAssertTrue(try ChatDecoder.conversations(from: listResult([item])).isEmpty)
+    }
+
+    func testMalformedMembershipMetadataIsRejected() throws {
+        let fields: [(String, [Any])] = [
+            ("member_status", [true, 1, NSNull(), [], String(repeating: "a", count: 121)]),
+            ("reset_users", [true, "alice", [1], [String(repeating: "a", count: 4_097)]]),
+            ("finalize_info", [true, "reset", [], ["resetUser": 1], ["resetDate": NSNull()]])
+        ]
+        for (key, values) in fields {
+            for malformed in values {
+                var item = conversation()
+                item[key] = malformed
+                XCTAssertThrowsError(try ChatDecoder.conversations(from: listResult([item]))) {
+                    XCTAssertEqual($0 as? KeybaseClientError, .invalidReply)
+                }
+            }
+        }
+        var item = conversation()
+        item["reset_users"] = NSNull()
+        item["finalize_info"] = NSNull()
+        let value = try XCTUnwrap(ChatDecoder.conversations(from: listResult([item])).first)
+        XCTAssertEqual(value.resetUsers, [])
+        XCTAssertNil(value.finalization)
+    }
+
+    func testSendRechecksExplicitMembershipRestrictionsBeforeMutation() async throws {
+        let restrictions: [[String: Any]] = [["member_status": "reset"], ["member_status": "left"],
+                                            ["member_status": "removed"], ["member_status": "future_status"],
+                                            ["finalize_info": [String: Any]()]]
+        for metadata in restrictions {
+            var active = conversation()
+            active["member_status"] = "active"
+            var restricted = active
+            for (key, value) in metadata { restricted[key] = value }
+            let commands = try FakeCommands([listResult([active]), listResult([restricted])])
+            let service = client(commands)
+            _ = try await service.conversations()
+            do {
+                try await service.send(conversationID: testConversationID, body: "fixture", expectedAccount: "alice")
+                XCTFail("A changed membership must block the send")
+            } catch { XCTAssertEqual(error as? KeybaseClientError, .restrictedMembership) }
+            do {
+                try await service.markRead(conversationID: testConversationID, messageID: "1", expectedAccount: "alice")
+                XCTFail("A restricted conversation must not send a receipt")
+            } catch { XCTAssertEqual(error as? KeybaseClientError, .restrictedMembership) }
+            let methods = try await commands.methods()
+            XCTAssertEqual(methods, ["list", "list"])
+        }
+    }
+
+    func testPreviewAndNeverJoinedConversationsKeepGuardedSending() async throws {
+        for status in ["preview", "never_joined"] {
+            var item = conversation()
+            item["member_status"] = status
+            let commands = try FakeCommands([listResult([item]), ["mode": "never"], ["id": 8]])
+            try await client(commands).send(conversationID: testConversationID, body: "fixture", expectedAccount: "alice")
+            let methods = try await commands.methods()
+            XCTAssertEqual(methods, ["list", "getunfurlsettings", "send_guarded"])
+        }
     }
 }

@@ -18,6 +18,9 @@ SCRIPTS = Path(__file__).resolve().parent
 spec = importlib.util.spec_from_file_location("assembly_surface", SCRIPTS / "check-backend-surface.py")
 surface = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(surface)
+build_spec = importlib.util.spec_from_file_location("app_build_info", SCRIPTS / "app-build-info.py")
+build_info = importlib.util.module_from_spec(build_spec)
+build_spec.loader.exec_module(build_info)
 
 
 class AssemblyError(Exception):
@@ -80,7 +83,10 @@ def publish(stage: Path, output: Path) -> Path | None:
 
 
 def assemble(project: Path, binary_directory: Path, output: Path, *, verify,
-             is_active=target_is_active) -> tuple[Path, Path | None]:
+             is_active=target_is_active, source_info=None) -> tuple[Path, Path | None]:
+    # Direct assembly of an arbitrary existing binary has no known provenance.
+    # build-app.sh supplies a snapshot taken before compiling that binary.
+    source_info = build_info.finish(project, source_info) if source_info is not None else build_info.unavailable()
     if not output.is_absolute() or output.suffix != ".app" or any(ord(ch) < 32 or ord(ch) == 127 for ch in str(output)):
         raise AssemblyError("Output must be an absolute .app path without control characters")
     validate_output(output)
@@ -123,6 +129,7 @@ def assemble(project: Path, binary_directory: Path, output: Path, *, verify,
                 "NSHighResolutionCapable": True, "NSPrincipalClass": "NSApplication",
                 "KeybaseMinimalistBundledBackend": True,
             }
+            info.update(source_info)
             (stage / "Contents/Info.plist").write_bytes(plistlib.dumps(info))
             verify(stage)
             validate_output(output)
@@ -138,6 +145,7 @@ def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--binary-dir", type=Path, required=True)
     parser.add_argument("--output", type=Path, required=True)
+    parser.add_argument("--build-info", type=Path)
     args = parser.parse_args()
     release = os.environ.get("KEYBASE_MINIMAL_RELEASE", "0")
     identity = os.environ.get("KEYBASE_MINIMAL_SIGN_IDENTITY", "-")
@@ -156,7 +164,8 @@ def main() -> int:
             timeout=120, output_limit=64 * 1024)
 
     try:
-        output, backup = assemble(SCRIPTS.parent, args.binary_dir, args.output, verify=verify)
+        source_info = build_info.load(args.build_info) if args.build_info is not None else None
+        output, backup = assemble(SCRIPTS.parent, args.binary_dir, args.output, verify=verify, source_info=source_info)
         if backup is not None:
             print(f"Preserved previous app: {backup}")
         print(output)

@@ -48,9 +48,12 @@ and some unused Go dependencies; see [the security model](SECURITY.md).
 
 ## Build and run
 
+**About Keybase Minimal** shows the packaged version and source revision.
+A modified checkout or missing revision is labeled in the dialog.
+
 Targets macOS 13+, with Swift 6/Xcode 16+, Git, Python 3, and a Go installation
 supporting automatic toolchain selection. `.go-version` pins the security-patched
-Go 1.27.3 toolchain; Go checksum-verifies its download. Builds fetch the pinned
+Go 1.27.5 toolchain. Go verifies the download checksum. Builds fetch the pinned
 official source and verified modules, then scan the compiled backend's module
 versions against current vulnerability data. Network access is required. The
 first build takes several minutes. Packaging checks every executable slice
@@ -83,23 +86,37 @@ bash scripts/build-app.sh --output "$PWD/build/staged/Keybase Minimal.app"
 ```
 
 1. Open the app and choose **Start service**. It runs the bundled foreground Go
-   service without launching Electron or KBFS.
-2. Choose **Account...** and log into your existing Keybase account. Provision
+   service without launching Electron or KBFS, then waits up to 180 seconds for
+   verified readiness. It connects automatically if signed in, or directs you to
+   **Account...**. Use **Connect** for an existing service. **Cancel wait** stops
+   checking. **Restart service** can restart only a service this app started.
+2. If needed, choose **Account...** and log into your existing Keybase account. Provision
    this separate device through the official prompts, using an existing device
    or paper key as appropriate. Secret prompts use a masked field.
-3. Choose **Connect**, select a conversation, and send plain text. Return sends;
-   Shift-Return inserts a newline. Failed or uncertain sends preserve the draft
-   and never retry automatically.
+3. Once connected, select a conversation and send plain text. Return sends.
+   Shift-Return inserts a newline. A send completion preserves any newer draft.
 4. **+ Conversation** opens a DM/group from comma-separated Keybase usernames,
    or an existing channel in a team you already belong to.
-5. **Earlier messages** pages backward; **Refresh** returns to the latest page.
+5. **Earlier messages** pages backward. **Refresh** returns to the latest page.
+
+An unconfirmed send preserves its draft and a warning for that conversation.
+The warning survives navigation, refresh and a manual reconnect to the same
+account. It blocks another send, including Return, until **Dismiss warning** is
+chosen. Check the conversation before deciding whether to send again.
+Dismissing the warning sends nothing. There are no automatic retries.
+
+Membership and account-reset notices stay visible as the inbox refreshes.
+Conversations are read-only when your membership is reset, removed, left or
+unknown, or the conversation is finalized. This also stops read receipts.
+Verification and decryption notices stay in their original position in history.
 
 Only the latest conversation page visibly selected in the foreground is marked
 read. The bundled service binds sends, new conversations, channel joins and read
 receipts to the account verified by the UI while holding its account-switch lock.
-Account changes or failure to verify the account clear messages and drafts;
-account monitoring continues while the window is inactive. Quitting stops service and
-account processes started by the app and leaves pre-existing services alone.
+Account monitoring continues while the window is inactive. An account change
+or failed check of the active session clears messages, drafts and send warnings.
+Quitting stops service and account processes started by the app and leaves
+pre-existing services alone.
 
 The bundled backend fixes previews off without changing your account's shared
 preview preference. Slash-prefixed text, colon-delimited times, custom-looking

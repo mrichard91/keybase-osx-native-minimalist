@@ -70,8 +70,9 @@ public actor KeybaseClient {
     public func markRead(conversationID: String, messageID: String, expectedAccount: String) async throws {
         try requireGuardedMutations(expectedAccount)
         try validateConversationID(conversationID)
-        guard knownConversations[conversationID] != nil,
+        guard let conversation = knownConversations[conversationID],
               let id = UInt32(messageID), id > 0 else { throw KeybaseClientError.invalidConversation }
+        guard !conversation.hasRestrictedMembership else { throw KeybaseClientError.restrictedMembership }
         _ = try await api("mark_guarded", options: ["conversation_id": conversationID, "message_id": id, "expected_account": expectedAccount])
     }
 
@@ -79,7 +80,8 @@ public actor KeybaseClient {
         try requireGuardedMutations(expectedAccount)
         try validateConversationID(conversationID)
         let plainBody = try ASCIIText.validateOutgoing(body)
-        _ = try await refreshConversation(conversationID)
+        let conversation = try await refreshConversation(conversationID)
+        guard !conversation.hasRestrictedMembership else { throw KeybaseClientError.restrictedMembership }
         try await prepareSecurity()
         // Explicit false prevents the CLI ChatUI from approving inline Stellar payments.
         let result = try await api("send_guarded", options: ["conversation_id": conversationID,
@@ -126,8 +128,7 @@ public actor KeybaseClient {
         }
         guard matches.count == 1, let conversation = matches.first else { throw KeybaseClientError.channelNotFound }
         _ = try await api("join_guarded", options: ["conversation_id": conversation.id, "expected_account": expectedAccount])
-        knownConversations[conversation.id] = conversation
-        return conversation
+        return try await refreshConversation(conversation.id)
     }
 
     private func refreshConversation(_ id: String) async throws -> Conversation {
@@ -151,7 +152,7 @@ public actor KeybaseClient {
         guard ChatDecoder.validConversationID(id) else { throw KeybaseClientError.invalidConversation }
     }
 
-    private static func validUsername(_ value: String) -> Bool {
+    static func validUsername(_ value: String) -> Bool {
         let bytes = Array(value.utf8)
         return (2...16).contains(bytes.count) && bytes.first.map { (97...122).contains($0) || (48...57).contains($0) } == true &&
             bytes.allSatisfy { (97...122).contains($0) || (48...57).contains($0) || $0 == 95 }

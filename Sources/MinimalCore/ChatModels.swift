@@ -1,6 +1,22 @@
 import Foundation
 import CoreFoundation
 
+public enum ConversationMembership: String, Equatable, Sendable {
+    case active, preview, reset, left, removed
+    case neverJoined = "never_joined"
+    case unknown
+}
+
+public struct ConversationFinalization: Equatable, Sendable {
+    public let resetUser: String
+    public let resetDate: String
+
+    public init(resetUser: String, resetDate: String) {
+        self.resetUser = ASCIIText.sanitize(resetUser, limit: 120)
+        self.resetDate = ASCIIText.sanitize(resetDate, limit: 120)
+    }
+}
+
 public struct Conversation: Identifiable, Equatable, Sendable {
     public let id: String
     public let name: String
@@ -8,16 +24,54 @@ public struct Conversation: Identifiable, Equatable, Sendable {
     public let isTeam: Bool
     public let unread: Bool
     public let lastMessageAt: Date?
+    public let membership: ConversationMembership
+    /// Display labels only; never use these sanitized names as action targets.
+    public let resetUsers: [String]
+    public let finalization: ConversationFinalization?
 
     public var displayName: String { isTeam ? "\(name) #\(topic)" : name }
 
-    public init(id: String, name: String, topic: String, isTeam: Bool, unread: Bool, lastMessageAt: Date? = nil) {
+    public var hasRestrictedMembership: Bool {
+        finalization != nil || [.reset, .left, .removed, .unknown].contains(membership)
+    }
+
+    public var membershipNotice: String? {
+        var notices: [String] = []
+        switch membership {
+        case .active: break
+        case .preview: notices.append("Preview membership. Sending will join this conversation.")
+        case .neverJoined: notices.append("You have not joined this conversation.")
+        case .reset: notices.append("Your membership is marked reset. Review access with official Keybase tools.")
+        case .left: notices.append("You have left this conversation.")
+        case .removed: notices.append("You have been removed from this conversation.")
+        case .unknown: notices.append("Membership status is unavailable. This conversation is read-only.")
+        }
+        if let finalization {
+            var detail = "This conversation was finalized after an account reset"
+            if !finalization.resetUser.isEmpty { detail += " by " + finalization.resetUser }
+            if !finalization.resetDate.isEmpty { detail += " on " + finalization.resetDate }
+            notices.append(detail + ". Sending is disabled.")
+        }
+        if !resetUsers.isEmpty {
+            let names = resetUsers.prefix(3).joined(separator: ", ")
+            let remainder = resetUsers.count > 3 ? " (+\(resetUsers.count - 3) more)" : ""
+            notices.append("Participants with reset accounts include " + names + remainder + ". Review membership with official Keybase tools.")
+        }
+        return notices.isEmpty ? nil : ASCIIText.sanitize(notices.joined(separator: " "), limit: 1_024)
+    }
+
+    public init(id: String, name: String, topic: String, isTeam: Bool, unread: Bool, lastMessageAt: Date? = nil,
+                membership: ConversationMembership = .unknown, resetUsers: [String] = [],
+                finalization: ConversationFinalization? = nil) {
         self.id = id
         self.name = ASCIIText.sanitize(name)
         self.topic = ASCIIText.sanitize(topic)
         self.isTeam = isTeam
         self.unread = unread
         self.lastMessageAt = lastMessageAt
+        self.membership = membership
+        self.resetUsers = resetUsers.map { ASCIIText.sanitize($0, limit: 120) }
+        self.finalization = finalization
     }
 
     public static func mostRecentFirst(_ lhs: Conversation, _ rhs: Conversation) -> Bool {
@@ -73,6 +127,7 @@ public enum KeybaseClientError: LocalizedError, Equatable {
     case offline
     case readOnlyBackend
     case invalidExpectedAccount
+    case restrictedMembership
 
     public var errorDescription: String? {
         switch self {
@@ -90,6 +145,7 @@ public enum KeybaseClientError: LocalizedError, Equatable {
         case .offline: return "The Keybase service is offline. Reconnect before loading or sending messages."
         case .readOnlyBackend: return "Compatibility mode is read-only. Use the bundled minimal backend to send, open conversations, or mark messages read safely."
         case .invalidExpectedAccount: return "The expected Keybase account is invalid. Reconnect before changing conversations."
+        case .restrictedMembership: return "This conversation is read-only. Check its membership status in Keybase."
         }
     }
 }
@@ -154,6 +210,29 @@ enum ChatDecoder {
                   let name = channel["name"] as? String, name.utf8.count <= 4096,
                   let unread = item["unread"] as? Bool else { throw KeybaseClientError.invalidReply }
             guard seen.insert(id).inserted else { throw KeybaseClientError.invalidReply }
+            let membership: ConversationMembership
+            if let rawMembership = item["member_status"] {
+                guard let value = rawMembership as? String, value.utf8.count <= 120 else {
+                    throw KeybaseClientError.invalidReply
+                }
+                membership = ConversationMembership(rawValue: value) ?? .unknown
+            } else { membership = .unknown }
+            let resetUsers: [String]
+            if let rawUsers = item["reset_users"], !(rawUsers is NSNull) {
+                guard let users = rawUsers as? [String], users.count <= 20_000,
+                      users.allSatisfy({ $0.utf8.count <= 4096 }) else { throw KeybaseClientError.invalidReply }
+                resetUsers = users
+            } else { resetUsers = [] }
+            let finalization: ConversationFinalization?
+            if let rawFinalization = item["finalize_info"], !(rawFinalization is NSNull) {
+                guard let info = rawFinalization as? [String: Any] else { throw KeybaseClientError.invalidReply }
+                func label(_ key: String) throws -> String {
+                    guard let raw = info[key] else { return "" }
+                    guard let text = raw as? String, text.utf8.count <= 4096 else { throw KeybaseClientError.invalidReply }
+                    return text
+                }
+                finalization = try ConversationFinalization(resetUser: label("resetUser"), resetDate: label("resetDate"))
+            } else { finalization = nil }
             // Official ConvSummary exports inbox message activity as Unix
             // milliseconds and seconds. Keep subsecond ordering when available.
             let lastMessageAt: Date?
@@ -166,7 +245,8 @@ enum ChatDecoder {
             }
             return Conversation(id: id, name: name, topic: channel["topic_name"] as? String ?? "",
                                 isTeam: channel["members_type"] as? String == "team", unread: unread,
-                                lastMessageAt: lastMessageAt)
+                                lastMessageAt: lastMessageAt, membership: membership,
+                                resetUsers: resetUsers, finalization: finalization)
         }
     }
 
@@ -231,7 +311,24 @@ enum ChatDecoder {
                     // unaffiliated edit payload as a second message or resurrect removed text.
                     body = "[Message edited]"; notice = true
                 case "delete", "deletehistory": body = "[Message deleted]"; notice = true
-                case "system", "join", "leave", "metadata", "headline": body = "[Conversation updated]"; notice = true
+                case "join": body = "[A participant joined the conversation]"; notice = true
+                case "leave": body = "[A participant left the conversation]"; notice = true
+                case "system":
+                    // Use the official event tag only. Never display unverified
+                    // names, URLs or other nested system payloads as chat text.
+                    let system = content["system"] as? [String: Any]
+                    switch system?["systemType"] as? NSNumber {
+                    case let tag? where CFGetTypeID(tag) != CFBooleanGetTypeID():
+                        switch tag.doubleValue {
+                        case 0, 1, 7: body = "[Team or conversation membership updated]"
+                        case 6: body = "[Message retention policy changed]"
+                        case 8: body = "[Keybase identity linked to this conversation]"
+                        default: body = "[Conversation updated]"
+                        }
+                    default: body = "[Conversation updated]"
+                    }
+                    notice = true
+                case "metadata", "headline": body = "[Conversation updated]"; notice = true
                 case "attachment", "attachmentuploaded": body = "[Attachment omitted]"; notice = true
                 case "unfurl": body = "[Link preview omitted]"; notice = true
                 case "reaction": body = "[Reaction omitted]"; notice = true
@@ -241,7 +338,10 @@ enum ChatDecoder {
             }
             messages.append(Message(id: String(id), sender: sender, body: body, timestamp: timestamp, isNotice: notice))
         }
-        messages.sort { (UInt32($0.id) ?? 0) < (UInt32($1.id) ?? 0) }
+        // The official thread API is newest first. Reverse the complete sequence,
+        // including error slots, whose API wrappers contain no message ID. Sorting
+        // those notices as ID zero incorrectly moves a new failure into old history.
+        messages.reverse()
         var next: String?
         var hasMore = false
         if let pagination = dictionary["pagination"] as? [String: Any] {

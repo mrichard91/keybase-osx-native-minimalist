@@ -8,7 +8,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     private var injectedClient: (any ChatService)?
     private var backend = BackendPresentation.unselected
     private var executable: URL?
-    private var service: ServiceController?
+    private var service: (any ServiceStarting)?
+    private var startupTask: Task<Void, Never>?
+    private var offersRestart = false
     private var accountWindow: AccountWindowController?
     private var pollTask: Task<Void, Never>?
     private var loadTask: Task<Void, Never>?
@@ -28,12 +30,24 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     private var connecting = false
     private var accountActive = false
     private var conversationReady = false
-    private var displayedMessages: [Message] = []
-    private var lastMarked: String?
-    private var drafts: [String: String] = [:]
+    private var displayedMessages: [Message]?
+    private struct Receipt: Equatable {
+        let conversationID: String
+        let messageID: String
+    }
+    private var lastMarked: Receipt?
+    private struct Draft {
+        var text = ""
+        var revision = 0
+        // Delivery uncertainty belongs to this conversation until acknowledged.
+        // No extra copy of the submitted message is needed after an edit.
+        var needsReview = false
+    }
+    private var drafts: [String: Draft] = [:]
+    private var restoringDraft = false
     private struct SavedDrafts {
         let account: String
-        let drafts: [String: String]
+        let drafts: [String: Draft]
         let selectedID: String?
     }
     private var disconnectedDrafts: SavedDrafts?
@@ -41,13 +55,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     override init() { super.init() }
 
     /// In-memory UI harness. Does not locate, start, or inspect a real service.
-    init(window: ChatWindow, client: any ChatService, backend: BackendPresentation = .bundled) {
+    init(window: ChatWindow, client: any ChatService, backend: BackendPresentation = .bundled,
+         service: (any ServiceStarting)? = nil) {
+        self.service = service
         self.window = window
         self.client = client
         self.injectedClient = client
         self.backend = backend
         super.init()
         bindWindow()
+        updateServiceControls()
         window.setWelcomeText(backend: backend)
     }
 
@@ -76,6 +93,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         bind(window.newButton, #selector(newConversation))
         bind(window.refreshButton, #selector(refreshClicked))
         bind(window.sendButton, #selector(sendClicked))
+        bind(window.dismissButton, #selector(dismissSendWarning))
         bind(window.olderButton, #selector(olderClicked))
         window.onSelection = { [weak self] in self?.select($0) }
         window.composer.onSend = { [weak self] in self?.sendClicked() }
@@ -85,10 +103,14 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
     func applicationWillTerminate(_ notification: Notification) {
+        startupTask?.cancel()
         pollTask?.cancel(); cancelPageLoad(); accountWindow?.shutdown(); service?.stop()
         ProcessRunner.shutdownAll()
         disconnectedDrafts = nil
-        drafts.removeAll(); window.composer.replaceDraft(""); window.transcript.string = ""
+        selected = nil
+        drafts.removeAll(); window.composer.replaceDraft("")
+        window.resetTranscriptScrollState()
+        window.transcript.string = ""
     }
 
     private func bind(_ button: NSButton, _ action: Selector) { button.target = self; button.action = action }
@@ -111,7 +133,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
 
     @objc private func about() {
         let alert = NSAlert(); alert.messageText = "Keybase Minimal"
-        alert.informativeText = backend.aboutExplanation
+        alert.informativeText = BuildInfo.displayVersion + "\n\n" + backend.aboutExplanation
         alert.runModal()
     }
 
@@ -127,20 +149,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         return client!
     }
 
-    @objc private func connectClicked() { Task { await connect() } }
-    func connect() async {
-        guard !connecting, !accountActive, !sending else { return }
-        connecting = true; window.connectButton.isEnabled = false
-        defer { connecting = false; window.connectButton.isEnabled = true }
+    @discardableResult
+    private func disconnectForReconnect() -> SavedDrafts? {
         let recovery: SavedDrafts?
         if let username {
-            var saved = drafts
-            if let selected { saved[selected.id] = window.composer.string }
-            recovery = SavedDrafts(account: username, drafts: saved, selectedID: selected?.id)
+            recovery = SavedDrafts(account: username, drafts: drafts, selectedID: selected?.id)
         } else { recovery = disconnectedDrafts }
-        pollTask?.cancel(); cancelPageLoad()
         clearSession()
         disconnectedDrafts = recovery
+        return recovery
+    }
+
+    @objc private func connectClicked() { Task { await connect() } }
+    func connect() async {
+        guard !connecting, !accountActive, !sending, startupTask == nil else { return }
+        connecting = true
+        defer { connecting = false; updateServiceControls() }
+        let recovery = disconnectForReconnect()
         let revision = sessionRevision
         var checkingAccount = false
         status(backend.connectionMessage)
@@ -165,10 +190,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             guard isCurrentSession(account, revision: revision) else { return }
             if recovery?.account == account, let selectedID = recovery?.selectedID,
                let conversation = window.conversations.first(where: { $0.id == selectedID }) {
+                window.restoreSelection(selectedID, reveal: true)
                 select(conversation)
             }
             disconnectedDrafts = nil
-            status(backend.connectedMessage(account: account))
+            status(needsSendReview ? sendWarning : backend.connectedMessage(account: account))
             startPolling()
         } catch {
             guard revision == sessionRevision, !Task.isCancelled else { return }
@@ -182,21 +208,68 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         }
     }
 
+    private func updateServiceControls() {
+        if startupTask == nil {
+            offersRestart = service?.isRunning == true
+            window.startButton.title = offersRestart ? "Restart service" : "Start service"
+        } else {
+            window.startButton.title = "Cancel wait"
+        }
+        updateConnectionButtons()
+    }
+
+    private func updateConnectionButtons() {
+        let available = !connecting && !sending && !accountActive
+        window.connectButton.isEnabled = available && startupTask == nil
+        window.loginButton.isEnabled = accountActive || (available && startupTask == nil)
+        window.startButton.isEnabled = available
+    }
+
     @objc private func startService() {
-        guard !accountActive else { return }
-        do {
-            _ = try setupClient()
-            try service?.start()
-            status(backend == .bundled
-                   ? "Starting this app's minimal service. Choose Account... to provision your existing account, or Connect if already set up."
-                   : "Starting the installed Keybase service. Connect when it is ready, or choose Account... to log in.")
-            Task { try? await Task.sleep(nanoseconds: 2_000_000_000); await connect() }
-        } catch { show(error) }
+        guard !accountActive, !connecting, !sending else { return }
+        if let startupTask {
+            startupTask.cancel()
+            self.startupTask = nil
+            updateServiceControls()
+            status("Stopped waiting for the service. Choose Connect to check again.")
+            return
+        }
+        do { _ = try setupClient() } catch { show(error); return }
+        guard let service else { return }
+        // Only an explicit Restart may stop a process, and only the owned one.
+        let restart = offersRestart && service.isRunning
+        disconnectForReconnect()
+        let revision = sessionRevision
+        status(restart ? "Restarting this app's service..." : "Waiting for the Keybase service to become ready...")
+        startupTask = Task { [weak self] in
+            let result: Result<ServiceReadiness, Error>
+            do {
+                let readiness = try await (restart
+                    ? service.restartAndWait(timeout: 180)
+                    : service.startAndWait(timeout: 180))
+                result = .success(readiness)
+            } catch { result = .failure(error) }
+            guard let self, !Task.isCancelled, revision == sessionRevision else { return }
+            startupTask = nil
+            updateServiceControls()
+            switch result {
+            case .success(.signedIn):
+                // Readiness alone does not authorize inbox access.
+                await connect()
+            case .success(.needsAccount):
+                disconnectedDrafts = nil
+                window.titleLabel.stringValue = "Set up your Keybase account"
+                status("The service is ready. Choose Account... to log in or provision this device.")
+            case .failure(let error):
+                show(error)
+            }
+        }
+        updateServiceControls()
     }
 
     @objc private func accountClicked() {
         if accountActive { accountWindow?.showWindow(nil); return }
-        guard !connecting, !sending else { return }
+        guard !connecting, !sending, startupTask == nil else { return }
         let accountExecutable: URL
         do {
             _ = try setupClient()
@@ -224,14 +297,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             pollTask?.cancel(); cancelPageLoad(); clearSession()
             accountWindow?.close()
             accountActive = true
-            window.connectButton.isEnabled = false
-            window.startButton.isEnabled = false
+            updateConnectionButtons()
             accountWindow = AccountWindowController(executable: accountExecutable, action: action) { [weak self] in
                 Task { @MainActor in
                     guard let self else { return }
                     self.accountActive = false
-                    self.window.connectButton.isEnabled = true
-                    self.window.startButton.isEnabled = true
+                    self.updateServiceControls()
                     await self.connect()
                 }
             }
@@ -240,12 +311,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
     }
 
     func clearSession() {
+        startupTask?.cancel(); startupTask = nil
         pollTask?.cancel(); cancelPageLoad(); pollTask = nil; loadTask = nil
         sessionRevision += 1
         generation += 1
         disconnectedDrafts = nil
         username = nil; selected = nil; nextPage = nil; pageCursor = nil; drafts.removeAll()
-        conversationReady = false; displayedMessages = []; lastMarked = nil
+        conversationReady = false; displayedMessages = nil; lastMarked = nil
         window.replaceConversations([], selectedID: nil)
         window.composer.replaceDraft(""); window.composer.isEditable = false; window.sendButton.isEnabled = false
         window.newButton.isEnabled = false; window.olderButton.isEnabled = false
@@ -253,6 +325,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         window.subtitleLabel.stringValue = "Direct messages and groups. Just text."
         window.accountLabel.stringValue = backend.accountHeading
         window.setWelcomeText(backend: backend)
+        window.setMembershipNotice(nil)
+        status("")
+        updateServiceControls()
+        updateSendState()
     }
 
     private func isCurrentSession(_ account: String, revision: Int) -> Bool {
@@ -273,13 +349,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             show(UIError.accountUnavailable)
             throw UIError.accountUnavailable
         }
-        guard isCurrentSession(account, revision: revision), isCurrent(), probeID >= lastVerifiedAccountProbeID else { return false }
+        guard isCurrentSession(account, revision: revision), isCurrent() else { return false }
+        // A faster poll for this same account does not cancel an explicit
+        // operation. Only the latest verification can invalidate a session.
         guard actual == account else {
+            guard probeID >= lastVerifiedAccountProbeID else { return false }
             clearSession()
             show(UIError.accountChanged)
             throw UIError.accountChanged
         }
-        lastVerifiedAccountProbeID = probeID
+        lastVerifiedAccountProbeID = max(lastVerifiedAccountProbeID, probeID)
         return true
     }
 
@@ -297,11 +376,21 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             guard isCurrentRefresh() else { return }
             guard try await verifyAccount(currentAccount, revision: revision, isCurrent: isCurrentRefresh) else { return }
             let selectedID = selected?.id
+            // A different device can mark the same message unread again,
+            // including while another conversation is selected.
+            if let id = lastMarked?.conversationID {
+                let wasUnread = window.conversations.first { $0.id == id }?.unread
+                let current = items.first { $0.id == id }
+                if current == nil || (wasUnread == false && current?.unread == true) {
+                    lastMarked = nil
+                }
+            }
             window.replaceConversations(items, selectedID: selectedID)
             if let selectedID {
                 if let current = items.first(where: { $0.id == selectedID }) {
                     selected = current
-                    window.titleLabel.stringValue = current.displayName
+                    present(current)
+                    updateSendState()
                 } else {
                     clearConversation()
                     status("The selected conversation is no longer available. Its draft is kept until you disconnect.")
@@ -349,30 +438,41 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
 
     func select(_ conversation: Conversation, load: Bool = true) {
         guard selected?.id != conversation.id else { return }
-        if let selected { drafts[selected.id] = window.composer.string }
         generation += 1; cancelPageLoad()
         selected = conversation; pageCursor = nil; nextPage = nil
-        conversationReady = false; displayedMessages = []
-        window.composer.replaceDraft(drafts[conversation.id] ?? "")
-        window.composer.isEditable = backend == .bundled
-        window.titleLabel.stringValue = conversation.displayName
-        window.subtitleLabel.stringValue = "PRIVATE  /  " + (conversation.isTeam ? "TEAM CHANNEL" : "DIRECT / GROUP") + "  /  TEXT ONLY"
+        conversationReady = false; displayedMessages = nil
+        restoringDraft = true
+        window.composer.replaceDraft(drafts[conversation.id]?.text ?? "")
+        restoringDraft = false
+        status(needsSendReview ? sendWarning : "Loading messages...")
+        present(conversation)
+        window.olderButton.isEnabled = false
+        window.resetTranscriptScrollState()
         window.transcript.string = "Loading messages..."
         updateSendState()
         if load { requestPage(scrollToEnd: true) }
-        window.makeFirstResponder(window.composer)
+        if window.composer.isEditable { window.makeFirstResponder(window.composer) }
+    }
+
+    private func present(_ conversation: Conversation) {
+        window.composer.isEditable = backend == .bundled && !conversation.hasRestrictedMembership
+        window.titleLabel.stringValue = conversation.displayName
+        window.subtitleLabel.stringValue = "PRIVATE  /  " + (conversation.isTeam ? "TEAM CHANNEL" : "DIRECT / GROUP") + "  /  TEXT ONLY"
+        window.setMembershipNotice(conversation.membershipNotice)
     }
 
     private func clearConversation() {
-        if let selected { drafts[selected.id] = window.composer.string }
         generation += 1; cancelPageLoad(); loadTask = nil
         selected = nil; pageCursor = nil; nextPage = nil
-        conversationReady = false; displayedMessages = []; lastMarked = nil
+        conversationReady = false; displayedMessages = nil; lastMarked = nil
         window.composer.replaceDraft(""); window.composer.isEditable = false
         window.sendButton.isEnabled = false; window.olderButton.isEnabled = false
         window.titleLabel.stringValue = "Choose a conversation"
         window.subtitleLabel.stringValue = "Direct messages and groups. Just text."
+        window.setMembershipNotice(nil)
+        window.resetTranscriptScrollState()
         window.transcript.string = "Choose an available conversation from the sidebar."
+        updateSendState()
     }
 
     enum PageLoadOutcome {
@@ -415,13 +515,16 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
             let connected = backend == .compatibility
                 ? "Read-only compatibility mode. Sending and read receipts require the bundled backend."
                 : "Connected. Emoji are displayed and sent as :shortcodes:."
-            status(cursor == nil ? connected : "Viewing earlier messages. Refresh returns to the latest page.")
-            if backend == .bundled, cursor == nil, window.hasReadingFocus, requestedTail || atEnd,
-               let last = page.messages.last(where: { UInt32($0.id) != nil }), lastMarked != selected.id + ":" + last.id {
+            let pageStatus = cursor == nil ? connected : "Viewing earlier messages. Refresh returns to the latest page."
+            status(needsSendReview ? sendWarning : pageStatus)
+            if backend == .bundled, self.selected?.hasRestrictedMembership == false, cursor == nil,
+               window.hasReadingFocus, requestedTail || atEnd,
+               let last = page.messages.last(where: { UInt32($0.id) != nil }),
+               lastMarked != Receipt(conversationID: selected.id, messageID: last.id) {
                 do {
                     try await client.markRead(conversationID: selected.id, messageID: last.id, expectedAccount: account)
                     guard isCurrentPage() else { return .superseded }
-                    lastMarked = selected.id + ":" + last.id
+                    lastMarked = Receipt(conversationID: selected.id, messageID: last.id)
                 } catch {
                     guard isCurrentPage() else { return .superseded }
                     // A receipt failure cannot make already verified text unreadable.
@@ -435,7 +538,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         } catch {
             guard isCurrentPage() else { return .superseded }
             conversationReady = false
-            displayedMessages = []
+            displayedMessages = nil
+            nextPage = nil
+            window.olderButton.isEnabled = false
+            window.resetTranscriptScrollState()
             window.transcript.string = "Messages are unavailable. Reconnect or refresh after resolving the error below."
             window.sendButton.isEnabled = false
             show(error)
@@ -486,15 +592,48 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         if loadTask == nil { await loadPage(scrollToEnd: false) }
     }
 
-    func textDidChange(_ notification: Notification) { updateSendState() }
+    func textDidChange(_ notification: Notification) {
+        if !restoringDraft, let id = selected?.id {
+            drafts[id, default: Draft()].text = window.composer.string
+            drafts[id, default: Draft()].revision += 1
+        }
+        updateSendState()
+    }
+
+    private var needsSendReview: Bool {
+        guard let id = selected?.id else { return false }
+        return drafts[id]?.needsReview == true
+    }
+
+    private let sendWarning = "Send was not confirmed. Check the conversation before retrying."
+
+    @objc private func dismissSendWarning() {
+        guard !sending, let id = selected?.id, needsSendReview else { return }
+        drafts[id]?.needsReview = false
+        updateSendState()
+        if window.statusLabel.stringValue.hasPrefix(sendWarning) {
+            status("Warning dismissed. Check history before sending again.")
+        }
+    }
+
     private func updateSendState() {
-        window.sendButton.isEnabled = backend == .bundled && username != nil && selected != nil && conversationReady && !sending && (try? ASCIIText.validateOutgoing(window.composer.string)) != nil
-        window.connectButton.isEnabled = !connecting && !accountActive && !sending
+        let review = needsSendReview
+        window.dismissButton.isHidden = !review
+        window.dismissButton.isEnabled = review && !sending
+        window.hintLabel.stringValue = review
+            ? "Delivery unknown. Check history before retrying."
+            : ChatWindow.composerHint
+        window.sendButton.isEnabled = backend == .bundled && username != nil && selected?.hasRestrictedMembership == false
+            && conversationReady && !sending && !review && (try? ASCIIText.validateOutgoing(window.composer.string)) != nil
+        updateConnectionButtons()
     }
 
     @objc func sendClicked() {
-        guard backend == .bundled, let selected, let client, let account = username, conversationReady, !sending else { return }
+        guard backend == .bundled, let selected, !selected.hasRestrictedMembership,
+              let client, let account = username, conversationReady, !sending else { return }
+        guard !needsSendReview else { status(sendWarning); return }
         let original = window.composer.string
+        let draftRevision = drafts[selected.id]?.revision
         let revision = sessionRevision
         let body: String
         do { body = try ASCIIText.validateOutgoing(original) } catch { show(error); return }
@@ -502,12 +641,19 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         Task {
             defer { sending = false; updateSendState() }
             do {
-                guard try await verifyAccount(account, revision: revision, isCurrent: { true }) else { return }
+                guard try await verifyAccount(account, revision: revision, isCurrent: { true }) else {
+                    if isCurrentSession(account, revision: revision) {
+                        status("Message not submitted. Check your active account before trying again.")
+                    }
+                    return
+                }
                 try await client.send(conversationID: selected.id, body: body, expectedAccount: account)
                 guard isCurrentSession(account, revision: revision) else { return }
-                if drafts[selected.id] == original { drafts[selected.id] = nil }
+                if drafts[selected.id]?.revision == draftRevision {
+                    drafts[selected.id] = nil
+                    if self.selected?.id == selected.id { window.composer.replaceDraft("") }
+                }
                 if self.selected?.id == selected.id {
-                    if window.composer.string == original { window.composer.replaceDraft("") }
                     generation += 1; cancelPageLoad(); pageCursor = nil
                 }
                 let sentViewGeneration = generation
@@ -539,7 +685,17 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
                 status(([confirmation] + failures).joined(separator: " "))
             } catch {
                 guard isCurrentSession(account, revision: revision) else { return }
-                status("Send was not confirmed. Check the conversation before retrying; your draft has been kept. " + error.localizedDescription)
+                if (error as? KeybaseClientError) == .restrictedMembership {
+                    if self.selected?.id == selected.id { conversationReady = false }
+                    status("Message not submitted. " + error.localizedDescription)
+                    return
+                }
+                drafts[selected.id, default: Draft()].needsReview = true
+                if self.selected?.id == selected.id {
+                    status(sendWarning + " " + error.localizedDescription)
+                } else {
+                    status("Send was not confirmed in " + selected.displayName + ". Check that conversation.")
+                }
             }
         }
     }
@@ -572,8 +728,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
                 if !window.conversations.contains(where: { $0.id == conversation.id }) {
                     window.replaceConversations([conversation] + window.conversations, selectedID: self.selected?.id)
                 }
-                if let index = window.conversations.firstIndex(where: { $0.id == conversation.id }) { window.sidebar.selectRowIndexes(IndexSet(integer: index), byExtendingSelection: false) }
-                select(conversation)
+                window.restoreSelection(conversation.id, reveal: true)
+                select(window.conversations.first { $0.id == conversation.id } ?? conversation)
             } catch {
                 if isCurrentSession(account, revision: revision) { show(error) }
             }
@@ -595,6 +751,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSTextViewDelegate {
         window.titleLabel.stringValue = "# engineering"
         window.subtitleLabel.stringValue = "PRIVATE  /  TEAM CHANNEL  /  TEXT ONLY"
         window.accountLabel.stringValue = "@demo / OFFLINE PREVIEW"
+        window.resetTranscriptScrollState()
         window.transcript.string = "2026-09-24 09:41  alex\nThe smallest useful surface: direct messages, groups, and plain text.\n\n2026-09-24 09:42  sam\nKeep the familiar account. Leave the distractions behind. :+1:\n\n2026-09-24 09:43  alex\nhttps://keybase.io stays plain text here. No preview, no browser.\n\n2026-09-24 09:44  system\n[Attachment omitted]\n\n2026-09-24 09:46  sam\nLooks good. Back to the conversation. :coffee:\n"
         status("Offline design preview. No account or network access.")
         for button in [window.connectButton, window.startButton, window.loginButton, window.refreshButton] { button.isEnabled = false }

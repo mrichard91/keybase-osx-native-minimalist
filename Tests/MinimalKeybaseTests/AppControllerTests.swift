@@ -17,8 +17,8 @@ private final class VisibleChatWindow: ChatWindow {
 }
 
 private actor MemoryChat: ChatService {
-    let first = Conversation(id: String(repeating: "a", count: 64), name: "alice,bob", topic: "", isTeam: false, unread: true)
-    let second = Conversation(id: String(repeating: "b", count: 64), name: "alice,charlie", topic: "", isTeam: false, unread: true)
+    let first = Conversation(id: String(repeating: "a", count: 64), name: "alice,bob", topic: "", isTeam: false, unread: true, membership: .active)
+    let second = Conversation(id: String(repeating: "b", count: 64), name: "alice,charlie", topic: "", isTeam: false, unread: true, membership: .active)
     var username = "alice"
     var inbox: [Conversation]
     var page = MessagePage(messages: [Message(id: "1", sender: "bob", body: "Verified message", timestamp: nil, isNotice: false)], next: nil, hasMore: false)
@@ -35,6 +35,11 @@ private actor MemoryChat: ChatService {
     var sent: [(conversationID: String, body: String)] = []
     var inboxAfterSend: [Conversation]?
     var inboxFailsAfterSend = false
+    var sendAttempts = 0
+    var pendingSendFailure = false
+    var pendingReadFailure = false
+    func failReadForReview(_ fails: Bool) { pendingReadFailure = fails }
+    func failSendForReview(_ fails: Bool = true) { pendingSendFailure = fails }
     var inboxReads = 0
     var suspendNextInbox = false
     var inboxStarted: (@Sendable () -> Void)?
@@ -73,6 +78,7 @@ private actor MemoryChat: ChatService {
         return inbox
     }
     func read(conversationID: String, next: String?) async throws -> MessagePage {
+        if pendingReadFailure { throw KeybaseClientError.offline }
         readCursors.append(next)
         if readFailsAfterSend && !sent.isEmpty { throw KeybaseClientError.identityFailure }
         if suspendNext {
@@ -92,6 +98,8 @@ private actor MemoryChat: ChatService {
         marks.append(conversationID + ":" + messageID)
     }
     func send(conversationID: String, body: String, expectedAccount: String) throws {
+        sendAttempts += 1
+        if pendingSendFailure { throw ProcessRunnerError.timedOut }
         if let changeAccountOnSend { username = changeAccountOnSend }
         expectedAccounts.append(expectedAccount)
         guard expectedAccount == username else { throw KeybaseClientError.service("Expected account does not match") }
@@ -565,7 +573,7 @@ final class AppControllerTests: XCTestCase {
     private func withRecency(_ conversation: Conversation, _ seconds: TimeInterval) -> Conversation {
         Conversation(id: conversation.id, name: conversation.name, topic: conversation.topic,
                      isTeam: conversation.isTeam, unread: conversation.unread,
-                     lastMessageAt: Date(timeIntervalSince1970: seconds))
+                     lastMessageAt: Date(timeIntervalSince1970: seconds), membership: conversation.membership)
     }
 
     private func settleTranscript(_ window: ChatWindow) async throws {
@@ -609,5 +617,224 @@ final class AppControllerTests: XCTestCase {
         XCTAssertTrue(window.transcript.string.contains("Still verified"))
         XCTAssertTrue(window.statusLabel.stringValue.contains("read receipt"))
         XCTAssertFalse(window.sendButton.isEnabled)
+    }
+}
+
+extension AppControllerTests {
+    func testReviewReconnectRestoresSidebarSelectionWithComposer() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        window.sidebar.selectRowIndexes(IndexSet(integer: 0), byExtendingSelection: false)
+        window.composer.replaceDraft("Reconnection fixture")
+        XCTAssertEqual(window.sidebar.selectedRow, 0)
+        await controller.connect()
+        for _ in 0..<100 {
+            if window.sendButton.isEnabled { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(window.composer.string, "Reconnection fixture")
+        XCTAssertEqual(window.titleLabel.stringValue, chat.first.displayName)
+        XCTAssertTrue(window.sendButton.isEnabled)
+        XCTAssertEqual(window.sidebar.selectedRow, 0)
+    }
+
+    func testReviewUnconfirmedSendKeepsWarningOnRefresh() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("Unconfirmed fixture")
+        await chat.failSendForReview()
+        controller.sendClicked()
+        for _ in 0..<100 {
+            if window.connectButton.isEnabled { break }
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertTrue(window.statusLabel.stringValue.hasPrefix("Send was not confirmed"))
+        await controller.refreshCurrentPageIfIdle()
+        XCTAssertTrue(window.statusLabel.stringValue.hasPrefix("Send was not confirmed"),
+                      "A successful poll cannot resolve a timed-out send")
+        XCTAssertEqual(window.composer.string, "Unconfirmed fixture")
+    }
+
+    func testAmbiguousSendRequiresExplicitDismissalAndSeparateRetry() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("Synthetic pending send")
+        await chat.failSendForReview()
+        controller.sendClicked()
+        for _ in 0..<200 where !window.connectButton.isEnabled {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(window.dismissButton.isHidden)
+        controller.select(chat.second, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        XCTAssertTrue(window.dismissButton.isHidden)
+        window.composer.replaceDraft("Other draft")
+        XCTAssertTrue(window.sendButton.isEnabled)
+        controller.select(chat.first, load: false)
+        await controller.connect()
+        for _ in 0..<200 where !window.transcript.string.contains("Verified message") {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertEqual(window.composer.string, "Synthetic pending send")
+        XCTAssertFalse(window.dismissButton.isHidden)
+        XCTAssertFalse(window.sendButton.isEnabled)
+        await chat.failSendForReview(false)
+        window.composer.onSend?()
+        XCTAssertTrue(window.connectButton.isEnabled)
+        window.dismissButton.performClick(nil)
+        XCTAssertTrue(window.dismissButton.isHidden)
+        XCTAssertTrue(window.sendButton.isEnabled)
+        let attempts = await chat.sendAttempts
+        XCTAssertEqual(attempts, 1)
+        controller.sendClicked()
+        try await waitForSendCompletion(window)
+        let retries = await chat.sent
+        XCTAssertEqual(retries.count, 1)
+        XCTAssertEqual(retries.first?.conversationID, chat.first.id)
+        XCTAssertEqual(window.composer.string, "")
+    }
+
+    func testAmbiguousSendWarningAndDraftCannotFollowAnAccountChange() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("Alice's unconfirmed draft")
+        await chat.failSendForReview()
+        controller.sendClicked()
+        for _ in 0..<200 where !window.connectButton.isEnabled {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        XCTAssertFalse(window.dismissButton.isHidden)
+        await chat.changeAccount("bob")
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        XCTAssertEqual(window.accountLabel.stringValue, "@bob")
+        XCTAssertTrue(window.dismissButton.isHidden)
+        XCTAssertEqual(window.composer.string, "")
+        XCTAssertEqual(window.hintLabel.stringValue, ChatWindow.composerHint)
+        await chat.changeAccount("alice")
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        XCTAssertTrue(window.dismissButton.isHidden)
+        XCTAssertEqual(window.composer.string, "")
+        let attempts = await chat.sendAttempts
+        XCTAssertEqual(attempts, 1)
+    }
+
+    func testFailedOlderSendProbeReportsNoSubmissionAndPreservesDraft() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        window.composer.replaceDraft("Not yet submitted")
+        let started = expectation(description: "Waiting to verify the sender")
+        await chat.pauseAccount { started.fulfill() }
+        controller.sendClicked()
+        await fulfillment(of: [started], timeout: 2)
+        await controller.pollOnce(refreshInbox: false)
+        await chat.failPendingAccount()
+        for _ in 0..<200 where !window.connectButton.isEnabled {
+            try await Task.sleep(nanoseconds: 10_000_000)
+        }
+        let attempts = await chat.sendAttempts
+        XCTAssertEqual(attempts, 0)
+        XCTAssertTrue(window.statusLabel.stringValue.hasPrefix("Message not submitted"))
+        XCTAssertTrue(window.dismissButton.isHidden)
+        XCTAssertEqual(window.accountLabel.stringValue, "@alice")
+        XCTAssertEqual(window.composer.string, "Not yet submitted")
+    }
+
+    func testReviewSuccessfulEmptyPageReplacesPreviousError() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        await chat.failReadForReview(true)
+        await controller.refreshCurrentPageIfIdle()
+        XCTAssertTrue(window.transcript.string.contains("unavailable"))
+        await chat.failReadForReview(false)
+        await chat.setPage(MessagePage(messages: [], next: nil, hasMore: false))
+        await controller.refreshCurrentPageIfIdle()
+        window.composer.replaceDraft("New fixture")
+        XCTAssertTrue(window.sendButton.isEnabled)
+        XCTAssertTrue(window.statusLabel.stringValue.hasPrefix("Connected"))
+        XCTAssertTrue(window.transcript.string.contains("No messages yet"))
+    }
+
+    func testMembershipChangesUpdateChatWithoutLosingTheDraftOrSendingReceipts() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        let id = chat.first.id
+        let member = Conversation(id: id, name: "group", topic: "", isTeam: false, unread: true, membership: .active)
+        let reset = Conversation(id: id, name: "group", topic: "", isTeam: false, unread: true,
+                                 membership: .reset, resetUsers: ["bob"])
+        await chat.setInbox([member, chat.second])
+        await controller.connect()
+        controller.select(member, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        XCTAssertTrue(window.membershipLabel.isHidden)
+        window.composer.replaceDraft("Keep this draft")
+        await chat.setInbox([reset, chat.second])
+        try await controller.refreshInbox()
+        await chat.setPage(MessagePage(messages: [
+            Message(id: "2", sender: "alice", body: "Fixture", timestamp: nil, isNotice: false)
+        ], next: nil, hasMore: false))
+        await controller.loadPage(scrollToEnd: true)
+        XCTAssertFalse(window.membershipLabel.isHidden)
+        XCTAssertTrue(window.membershipLabel.stringValue.contains("reset"))
+        XCTAssertTrue(window.membershipLabel.stringValue.contains("bob"))
+        XCTAssertFalse(window.composer.isEditable)
+        XCTAssertFalse(window.sendButton.isEnabled)
+        controller.sendClicked()
+        XCTAssertTrue(window.connectButton.isEnabled)
+        let marks = await chat.marks
+        let attempts = await chat.sendAttempts
+        XCTAssertEqual(marks, [id + ":1"])
+        XCTAssertEqual(attempts, 0)
+        await chat.setInbox([member, chat.second])
+        try await controller.refreshInbox()
+        XCTAssertTrue(window.membershipLabel.isHidden)
+        XCTAssertNil(window.membershipLabel.toolTip)
+        XCTAssertTrue(window.composer.isEditable)
+        XCTAssertTrue(window.sendButton.isEnabled)
+        XCTAssertEqual(window.composer.string, "Keep this draft")
+        controller.clearSession()
+        XCTAssertEqual(window.membershipLabel.stringValue, "")
+        XCTAssertNil(window.membershipLabel.toolTip)
+    }
+
+    func testReviewReopeningAfterExternalUnreadMarksAgain() async throws {
+        let (window, chat, controller) = context()
+        defer { controller.clearSession(); window.close() }
+        await controller.connect()
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        let initialMarks = await chat.marks.count
+        XCTAssertEqual(initialMarks, 1)
+        func makeConversation(_ unread: Bool) -> Conversation {
+            Conversation(id: chat.first.id, name: chat.first.name, topic: "", isTeam: false, unread: unread, membership: .active)
+        }
+        await chat.setInbox([makeConversation(false), chat.second])
+        try await controller.refreshInbox()
+        controller.select(chat.second, load: false)
+        await chat.setInbox([makeConversation(true), chat.second])
+        try await controller.refreshInbox()
+        XCTAssertTrue(window.conversations.contains { $0.id == chat.first.id && $0.unread })
+        controller.select(chat.first, load: false)
+        await controller.loadPage(scrollToEnd: true)
+        let finalMarks = await chat.marks.count
+        XCTAssertEqual(finalMarks, 2, "A read to unread transition should invalidate the cached receipt")
     }
 }

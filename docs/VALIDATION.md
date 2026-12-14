@@ -1,5 +1,34 @@
 # Validation record
 
+## December 14, 2026 daily-use fixes
+
+The Apple silicon development build passed 147 Swift tests and 57 Python
+build and release tests. Eight cases that failed on `dd2164f` now pass.
+
+- A faster same-account poll no longer abandons an explicit send. A timeout
+  warning survives refresh and same-account reconnection. The user must
+  dismiss it before a separate send attempt.
+- The sidebar selection returns with the draft. A later edit survives an
+  earlier send confirmation even if the two messages have identical text.
+- Message verification failures retain their position. Rolling history keeps
+  the visible message anchored. An empty successful page clears a previous
+  loading error. A fresh unread transition permits a new foreground receipt.
+
+Additional fixtures cover account changes, membership restrictions, service
+readiness, cancellation, restarting an owned service, and the build revision
+shown in About. See [security maintenance](SECURITY-MAINTENANCE.md).
+
+The patched official backend passed the policy and offline cryptography tests.
+The module-level check reported no advisory matches for the compiled backend
+with Go 1.27.5 and `golang.org/x/net` v0.64.0. The isolated logged-out smoke
+test found no TCP listeners and the service exited cleanly. The packaged app
+passed its self-check, signature, provenance, architecture and deployment
+target checks.
+
+These checks used synthetic accounts and a temporary logged-out profile.
+[Live two-device acceptance](ACCEPTANCE.md), testing on the oldest supported
+macOS version, Developer ID signing and notarization remain separate.
+
 ## November 9, 2026 security-maintenance checks
 
 The guarded-account, privacy, process-isolation and build-policy changes are

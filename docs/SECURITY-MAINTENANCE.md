@@ -1,4 +1,4 @@
-# Security maintenance — November 2026
+# Security maintenance — December 2026
 
 The minimal backend remains pinned to the official Keybase revision in
 `backend/upstream.json`. Reviewed security backports and required dependency
@@ -26,11 +26,30 @@ it does not claim that every newer upstream feature has been incorporated.
 ## Native frontend and child processes
 
 Account monitoring continues while inactive. A current failed account probe
-clears sensitive state; a superseded probe cannot clear a newer verified session.
-This conservative policy also clears drafts if account verification becomes
-unavailable. Successful sends retain confirmation alongside subsequent history,
-identity or receipt failures. Canceled load handles are cleared immediately, and
-task identities prevent an older completion from clearing a newer load.
+clears sensitive state. A superseded probe cannot clear a newer verified session.
+An older successful same-account probe may finish only while its session and
+operation remain current. Verification ordering never moves backward. The guarded
+service operation still binds every mutation to the expected account.
+
+Draft revisions prevent a completed send from clearing newer text. An unconfirmed
+send keeps a per-conversation warning through polling, navigation and manual
+same-account reconnects. Sending, including Return, stays blocked until the user
+chooses **Dismiss warning**, which neither sends nor retries. Account changes or
+failed verification still clear messages, drafts and warnings. Canceled load
+handles are cleared immediately, and task identities prevent an older completion
+from clearing a newer load.
+
+Membership/reset notices remain visible across inbox refreshes. Explicit reset,
+removed, left, finalized or unknown states disable sending and read receipts. Sends also
+recheck fresh metadata. Preview membership retains the official join behavior,
+and a channel join reloads its membership state. Unknown membership is labeled
+unavailable. ID-less decryption errors retain their place in the thread instead
+of being sorted into older history.
+
+Service startup waits up to 180 seconds for verified readiness, then connects a
+signed-in account or directs the user to **Account...**. **Cancel wait** stops
+checking. Restart is limited to the app's owned child. Existing services are
+accessed through **Connect**.
 
 Account children retain their controlling terminal and process identity but use
 native close-on-exec handling for unrelated descriptors, independently of a
@@ -39,9 +58,10 @@ both allocation limits and verifies the handle is absent after exec.
 
 ## Build and release gates
 
-`.go-version` pins Go 1.27.3. Go's checksum mechanism verifies downloaded
-toolchains. Each backend build uses pinned govulncheck v1.9.0 in binary,
-module-level mode against current advisory data; any match stops publication of
+`.go-version` pins Go 1.27.5. The backend patch updates `golang.org/x/net` to
+v0.64.0. Go's checksum mechanism verifies downloaded toolchains. Each backend
+build uses pinned govulncheck v1.9.0 in binary,
+module-level mode against current advisory data. Any match stops publication of
 the build output. Weekly CI repeats the checks even when no code is pushed.
 
 `.macos-version` sets the intended deployment target for CGO compilation and

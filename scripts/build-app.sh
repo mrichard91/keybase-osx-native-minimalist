@@ -16,7 +16,10 @@ export SWIFTPM_MODULECACHE_OVERRIDE="${TMPDIR:-/tmp}/keybase-minimal-swift-cache
 if [ -d /Applications/Xcode.app/Contents/Developer ]; then
     export DEVELOPER_DIR="${DEVELOPER_DIR:-/Applications/Xcode.app/Contents/Developer}"
 fi
+BUILD_INFO="$(mktemp "${TMPDIR:-/tmp}/keybase-minimal-build-info.XXXXXX")"
+trap 'rm -f "$BUILD_INFO"' EXIT
+python3 scripts/app-build-info.py > "$BUILD_INFO"
 bash scripts/build-backend.sh
 xcrun swift build --build-system native --disable-sandbox -c release
 BIN_DIR="$(xcrun swift build --build-system native --disable-sandbox -c release --show-bin-path)"
-python3 scripts/assemble-app.py --binary-dir "$BIN_DIR" --output "$APP"
+python3 scripts/assemble-app.py --binary-dir "$BIN_DIR" --output "$APP" --build-info "$BUILD_INFO"
