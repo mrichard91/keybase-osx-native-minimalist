@@ -106,3 +106,18 @@ class BackendManifestTests(unittest.TestCase):
                 package.bounded_read(link, 4096)
             with self.assertRaises(ValueError):
                 package.bounded_read(root, 4096)
+
+    def test_developer_id_requirement_is_evaluated_as_requirement_text(self):
+        # Without the leading "=", codesign looks for a requirement file of
+        # that name and fails every signature, valid or not.
+        import subprocess
+        self.assertTrue(package.DEVELOPER_ID_REQUIREMENT.startswith("="))
+        compiled = subprocess.run(["/usr/bin/csreq", "-r", package.DEVELOPER_ID_REQUIREMENT, "-t"],
+                                  capture_output=True, text=True, timeout=15)
+        self.assertEqual(compiled.returncode, 0, compiled.stderr)
+        self.assertIn("1.2.840.113635.100.6.1.13", compiled.stdout)
+        # An Apple system tool is validly signed but not by a Developer ID.
+        result = subprocess.run(["/usr/bin/codesign", "--verify", "--strict", "-R", package.DEVELOPER_ID_REQUIREMENT,
+                                 "/usr/bin/true"], capture_output=True, text=True, timeout=15)
+        self.assertEqual(result.returncode, 3, result.stderr)
+        self.assertIn("failed to satisfy", result.stderr)
