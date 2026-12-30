@@ -1,5 +1,35 @@
 # Validation record
 
+## December 30, 2026 release 0.1.0
+
+The first Developer ID run of `scripts/release-app.sh` stopped at staged app
+verification. The release-only trust check passed its requirement to
+`codesign -R` without the leading `=`, so codesign looked for a requirement
+file and rejected every signature. The requirement is now inline text, with a
+fixture that compiles it and evaluates it against an Apple-signed tool.
+
+The script then completed from `main` at
+`f30a6ada392ac1e582cdccc25738b11ac9c47ace`: 148 Swift tests, 62
+build/release-policy fixtures, the backend policy and offline crypto suites,
+the surface and vulnerability gates, the release package check and the packaged
+self-check passed. Both executables carry a Developer ID Application signature
+for team `KBRQXAWK93` with the hardened runtime and a secure timestamp. Apple
+accepted the notarization submission, the ticket was stapled, and Gatekeeper
+assessed the app as "Notarized Developer ID".
+
+The archive `Keybase-Minimal-macOS-arm64-f30a6ada392a.zip` (SHA-256
+`1fc70ab312fa3762b09bc204018e50ee25785af297e4ab63c2e0680722b1d281`) and its
+checksum file were published as release `v0.1.0`, tagged at that commit. The
+published assets were downloaded again and the checksum verified. A copy
+extracted from a quarantined archive kept the quarantine attribute, passed
+stapler validation and Gatekeeper assessment, has world-readable manifest and
+notices, and passed the packaged self-check when run directly.
+
+Not covered: the app was not opened through Finder, so launch from a
+translocated path is untested, and it was not run on a second Mac, on macOS 13
+or 14, or on Intel. No live account was used. The open findings listed under
+November 30 are unchanged.
+
 ## December 30, 2026 merge of the review branch with main
 
 The November hardening and review fixes below were merged with the December 14
