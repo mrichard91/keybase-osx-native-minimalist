@@ -1,3 +1,4 @@
+import Foundation
 import MinimalCore
 
 /// The UI depends on chat operations rather than process execution. The production
@@ -14,3 +15,13 @@ protocol ChatService: Sendable {
 }
 
 extension KeybaseClient: ChatService {}
+
+/// Service ownership is separate from chat operations and account verification.
+protocol ServiceStarting: AnyObject, Sendable {
+    var isRunning: Bool { get }
+    func startAndWait(timeout: TimeInterval) async throws -> ServiceReadiness
+    func restartAndWait(timeout: TimeInterval) async throws -> ServiceReadiness
+    func stop()
+}
+
+extension ServiceController: ServiceStarting {}

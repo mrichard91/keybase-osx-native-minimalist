@@ -1,5 +1,52 @@
 # Validation record
 
+## December 30, 2026 merge of the review branch with main
+
+The November hardening and review fixes below were merged with the December 14
+changes. Where both sides fixed the same defect, the December 14 version is
+kept: thread order of unverifiable messages, and the sidebar selection restored
+after reconnecting. The service launch keeps its cancellation check and gains
+`--pinentry none` through the shared argument list. The toolchain is Go 1.27.5.
+
+The merged backend patch was applied to a fresh pinned checkout and matches its
+staged tree byte for byte. The policy and offline crypto suites passed, and the
+helper records Go 1.27.5, `golang.org/x/net` v0.64.0 and the
+`production,minimalist,safe` tags. The surface and vulnerability gates, the
+isolated logged-out smoke test, the app build and the packaged self-check
+passed, with 148 Swift tests and 59 build/release-policy fixtures.
+
+Not covered: no live account was used, and Developer ID signing and notarization
+were not run for this merge.
+
+## December 14, 2026 daily-use fixes
+
+The Apple silicon development build passed 147 Swift tests and 57 Python
+build and release tests. Eight cases that failed on `dd2164f` now pass.
+
+- A faster same-account poll no longer abandons an explicit send. A timeout
+  warning survives refresh and same-account reconnection. The user must
+  dismiss it before a separate send attempt.
+- The sidebar selection returns with the draft. A later edit survives an
+  earlier send confirmation even if the two messages have identical text.
+- Message verification failures retain their position. Rolling history keeps
+  the visible message anchored. An empty successful page clears a previous
+  loading error. A fresh unread transition permits a new foreground receipt.
+
+Additional fixtures cover account changes, membership restrictions, service
+readiness, cancellation, restarting an owned service, and the build revision
+shown in About. See [security maintenance](SECURITY-MAINTENANCE.md).
+
+The patched official backend passed the policy and offline cryptography tests.
+The module-level check reported no advisory matches for the compiled backend
+with Go 1.27.5 and `golang.org/x/net` v0.64.0. The isolated logged-out smoke
+test found no TCP listeners and the service exited cleanly. The packaged app
+passed its self-check, signature, provenance, architecture and deployment
+target checks.
+
+These checks used synthetic accounts and a temporary logged-out profile.
+[Live two-device acceptance](ACCEPTANCE.md), testing on the oldest supported
+macOS version, Developer ID signing and notarization remain separate.
+
 ## November 30, 2026 review fixes
 
 A read-through of the frontend and the build/release scripts led to four small

@@ -20,7 +20,7 @@ enum BackendPresentation: Equatable {
     var setupSteps: String {
         switch self {
         case .bundled:
-            return "1. Click Start service.\n2. Choose Account..., then Log in / provision. Use your existing Keybase account and authorize this app as a new device.\n3. Click Connect to load your direct messages and groups.\n\nThe official Keybase app does not need to be installed. This app keeps its own account data and device credentials."
+            return "1. Click Start service and wait for it to connect.\n2. If prompted, choose Account..., then Log in / provision. Use your existing Keybase account and authorize this app as a new device.\n3. Choose a conversation. If the service is already running, click Connect.\n\nThe official Keybase app does not need to be installed. This app keeps its own account data and device credentials."
         case .compatibility:
             return "1. Click Start service if your installed Keybase service is not running.\n2. Choose Account... if you need to log in or provision a device.\n3. Click Connect to load your direct messages and groups.\n\nREAD-ONLY COMPATIBILITY MODE\nThis uses the installed, official Keybase service and its shared local account. That service retains its broader feature set. This window can read existing conversations; sending, opening conversations, and read receipts require the bundled backend."
         case .unselected:
