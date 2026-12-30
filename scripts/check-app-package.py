@@ -131,6 +131,11 @@ def check_manifest(data: bytes, binary_hash: str, *, upstream: str, patch_hash: 
     return manifest
 
 
+# codesign reads its -R argument as a file path unless it begins with "=".
+DEVELOPER_ID_REQUIREMENT = ('=anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists '
+                            'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
+
+
 def check_release_signature(data: bytes) -> str:
     text = data.decode("utf-8", errors="strict")
     if ("Signature=adhoc" in text or not re.search(r"(?m)^Authority=Developer ID Application: .+$", text)
@@ -177,9 +182,7 @@ def inspect(app: Path, *, release: bool = False) -> dict:
                     include_stderr=True)
                 teams.add(check_release_signature(signature))
                 # Check Apple's certificate chain/OIDs as well as display metadata.
-                requirement = ('anchor apple generic and certificate 1[field.1.2.840.113635.100.6.2.6] exists '
-                               'and certificate leaf[field.1.2.840.113635.100.6.1.13] exists')
-                surface.bounded_run(["/usr/bin/codesign", "--verify", "--strict", "-R", requirement, str(binary)],
+                surface.bounded_run(["/usr/bin/codesign", "--verify", "--strict", "-R", DEVELOPER_ID_REQUIREMENT, str(binary)],
                     environment=environment, label="Developer ID trust", timeout=30, output_limit=8192)
         backend_archs = architecture_sets["Contents/Helpers/keybase-minimalist"]
         check_architecture_compatibility(architecture_sets["Contents/MacOS/KeybaseMinimal"], backend_archs)
