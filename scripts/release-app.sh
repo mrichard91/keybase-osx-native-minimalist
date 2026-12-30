@@ -28,6 +28,9 @@ REVISION="$(/usr/bin/git -c core.fsmonitor=false -c core.ignorestat=false -c cor
 check_source() { python3 scripts/check-release-source.py --root "$PROJECT_ROOT" --commit "$REVISION"; }
 check_source
 export KEYBASE_MINIMAL_RELEASE=1 KEYBASE_MINIMAL_SIGN_IDENTITY="$IDENTITY"
+# The source check rejects ignored files, including bytecode caches the test
+# suites would otherwise write beside the scripts.
+export PYTHONDONTWRITEBYTECODE=1
 source "$PROJECT_ROOT/scripts/backend-environment.sh"
 bash scripts/test.sh
 bash scripts/test-backend.sh

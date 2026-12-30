@@ -15,8 +15,15 @@ helper records Go 1.27.5, `golang.org/x/net` v0.64.0 and the
 isolated logged-out smoke test, the app build and the packaged self-check
 passed, with 148 Swift tests and 59 build/release-policy fixtures.
 
+Two build-script findings from the November 30 review were closed with the
+merge. The release source check rejects ignored files outside the top-level
+build directories, and backend builds no longer inherit `GOOS`, `GOARCH`,
+`GOEXPERIMENT`, `CGO_ENABLED` or a compiler override. Both have fixtures, for
+61 build/release-policy fixtures in total.
+
 Not covered: no live account was used, and Developer ID signing and notarization
-were not run for this merge.
+were not run for this merge. The other open findings listed under November 30
+are unchanged.
 
 ## December 14, 2026 daily-use fixes
 

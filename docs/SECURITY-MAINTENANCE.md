@@ -93,9 +93,12 @@ arguments. The release path validates Apple's certificate chain, secure
 timestamps and matching signer teams, runs the packaged self-check, notarizes,
 staples and assesses the app before writing the final versioned archive. Source
 identity and cleanliness are rechecked so a branch change cannot mislabel the
-tested artifact. The archive and its `.sha256` file are written to
-`build/release/`; the checksum names the bare archive so `shasum -a 256 -c`
-works beside a download. Publish only that notarized pair as release assets.
+tested artifact. That check also rejects ignored files outside the two
+top-level build directories, because Git's status does not list them while
+SwiftPM would still compile a stray source there. Backend builds clear a
+target, compiler or Go experiment inherited from the invoking shell. The
+archive and its `.sha256` file are written to `build/release/`; the checksum
+names the bare archive so `shasum -a 256 -c` works beside a download. Publish only that notarized pair as release assets.
 
 ## Verification scope
 

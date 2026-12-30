@@ -77,6 +77,41 @@ class ReleaseSourceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 release.check_source(root, current)
 
+    def test_ignored_files_outside_build_directories_are_rejected(self):
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory) / "repo"
+            git, _ = self.fixture_repository(root, "original")
+            (root / ".gitignore").write_text("build/\n.build/\n.DS_Store\n__pycache__/\n")
+            git("add", ".gitignore")
+            git("commit", "-q", "-m", "ignore rules")
+            expected = git("rev-parse", "HEAD")
+            for allowed in ("build/output.o", ".build/debug/module.o", ".DS_Store", "Sources/.DS_Store"):
+                (root / allowed).parent.mkdir(parents=True, exist_ok=True)
+                (root / allowed).write_text("build output\n")
+            # The managed upstream checkout is a repository inside build/.
+            subprocess.check_call(["/usr/bin/git", "init", "-q", str(root / "build/upstream")],
+                                  env={"PATH": "/usr/bin:/bin", "GIT_CONFIG_NOSYSTEM": "1", "GIT_CONFIG_GLOBAL": "/dev/null"})
+            (root / "build/upstream/source.go").write_text("fetched source\n")
+            release.check_source(root, expected)
+            for hidden in ("Sources/Core/build/Extra.swift", "scripts/__pycache__/check.pyc", ".DS_Store/Extra.swift"):
+                with self.subTest(hidden=hidden):
+                    path = root / hidden
+                    if path.parent.is_file():
+                        path.parent.unlink()
+                    path.parent.mkdir(parents=True)
+                    path.write_text("unreviewed build input\n")
+                    self.assertEqual(git("status", "--porcelain=v1"), "")
+                    with self.assertRaisesRegex(ValueError, "ignored files"):
+                        release.check_source(root, expected)
+                    path.unlink()
+                    path.parent.rmdir()
+            # A personal exclude file hides a path from status in the same way.
+            (root / ".git/info/exclude").write_text("Extra.swift\n")
+            (root / "Extra.swift").write_text("unreviewed build input\n")
+            self.assertEqual(git("status", "--porcelain=v1"), "")
+            with self.assertRaisesRegex(ValueError, "ignored files"):
+                release.check_source(root, expected)
+
     def test_short_or_injected_commit_is_rejected(self):
         for expected in ("main", "64f088d", "a" * 40 + ";other", ""):
             with self.subTest(expected=expected), self.assertRaises(ValueError):
