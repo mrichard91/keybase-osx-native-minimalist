@@ -148,7 +148,7 @@ TEMP_MANIFEST="$(mktemp "$OUTPUT_ROOT/.backend-manifest.XXXXXX")"
 TEMP_REPORT="$(mktemp "$OUTPUT_ROOT/.surface-report.XXXXXX")"
 TEMP_NOTICES="$(mktemp "$OUTPUT_ROOT/.third-party-notices.XXXXXX")"
 printf '%s\n' "Building the production minimalist backend..."
-go build -mod=readonly -trimpath -buildvcs=false -tags production,minimalist -ldflags=-buildid= -o "$TEMP_BINARY" ./keybase
+go build -mod=readonly -trimpath -buildvcs=false -tags production,minimalist,safe -ldflags=-buildid= -o "$TEMP_BINARY" ./keybase
 verify_source
 chmod 755 "$TEMP_BINARY"
 SIGN_TIMESTAMP=--timestamp=none
@@ -176,6 +176,7 @@ manifest = dict(schemaVersion=1, policy=1, upstream=sys.argv[4], repository=sys.
                 patchSHA256=sys.argv[5], officialGoVersion=sys.argv[6], goOS=sys.argv[7], goArch=sys.argv[8])
 pathlib.Path(sys.argv[1]).write_text(json.dumps(manifest, indent=2) + '\n')
 PY
+chmod 644 "$TEMP_MANIFEST" "$TEMP_NOTICES"
 mv -f "$TEMP_BINARY" "$OUTPUT_ROOT/keybase-minimalist"
 TEMP_BINARY=""
 mv -f "$TEMP_MANIFEST" "$OUTPUT_ROOT/backend.json"

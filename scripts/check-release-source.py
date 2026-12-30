@@ -27,6 +27,16 @@ def check_source(root: Path, expected: str) -> None:
     status = subprocess.check_output(command + ["status", "--porcelain=v1", "--untracked-files=normal"], env=environment, text=True)
     if head != expected or status:
         raise ValueError("Release source changed; rebuild and validate the intended commit")
+    # Status never lists ignored paths, yet SwiftPM compiles a stray source in an
+    # ignored directory and Python prefers a cached module. Only the two
+    # top-level build directories and Finder metadata may be ignored.
+    ignored = subprocess.check_output(command + ["ls-files", "--others", "--ignored", "--exclude-standard", "-z",
+                                                 "--", ".", ":(exclude)build", ":(exclude).build"], env=environment)
+    for entry in ignored.split(b"\0"):
+        # A nested checkout inside a build directory is listed despite the
+        # pathspec exclusion, so the prefix is checked here as well.
+        if entry and not entry.startswith((b"build/", b".build/")) and entry.rpartition(b"/")[2] != b".DS_Store":
+            raise ValueError("Release source has ignored files outside the build directories")
 
 
 if __name__ == "__main__":

@@ -43,8 +43,9 @@ final class AccountTextTests: XCTestCase {
         #include <termios.h>
         #include <unistd.h>
         int main(int argc, char **argv) {
-            if (argc != 6 || strcmp(argv[1], "--no-auto-fork") || strcmp(argv[2], "--no-debug") ||
-                strcmp(argv[3], "--app-start-mode") || strcmp(argv[4], "minimalist") || strcmp(argv[5], "login")) return 1;
+            if (argc != 8 || strcmp(argv[1], "--no-auto-fork") || strcmp(argv[2], "--no-debug") ||
+                strcmp(argv[3], "--app-start-mode") || strcmp(argv[4], "minimalist") ||
+                strcmp(argv[5], "--pinentry") || strcmp(argv[6], "none") || strcmp(argv[7], "login")) return 1;
             int tty = open("/dev/tty", O_RDWR);
             if (tty < 0 || !isatty(0)) return 2;
             close(tty);

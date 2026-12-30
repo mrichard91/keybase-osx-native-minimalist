@@ -28,6 +28,9 @@ REVISION="$(/usr/bin/git -c core.fsmonitor=false -c core.ignorestat=false -c cor
 check_source() { python3 scripts/check-release-source.py --root "$PROJECT_ROOT" --commit "$REVISION"; }
 check_source
 export KEYBASE_MINIMAL_RELEASE=1 KEYBASE_MINIMAL_SIGN_IDENTITY="$IDENTITY"
+# The source check rejects ignored files, including bytecode caches the test
+# suites would otherwise write beside the scripts.
+export PYTHONDONTWRITEBYTECODE=1
 source "$PROJECT_ROOT/scripts/backend-environment.sh"
 bash scripts/test.sh
 bash scripts/test-backend.sh
@@ -47,5 +50,6 @@ check_source
 ARCH="$(go env GOARCH)"
 ARCHIVE="$PROJECT_ROOT/build/release/Keybase-Minimal-macOS-$ARCH-${REVISION:0:12}.zip"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent "$APP" "$ARCHIVE"
-/usr/bin/shasum -a 256 "$ARCHIVE" > "$ARCHIVE.sha256"
+# Record the bare file name so the checksum verifies beside the download.
+(cd "$(dirname "$ARCHIVE")" && /usr/bin/shasum -a 256 "$(basename "$ARCHIVE")") > "$ARCHIVE.sha256"
 printf 'Notarized release artifact: %s\n' "$ARCHIVE"

@@ -14,6 +14,10 @@ export GOPROXY=https://proxy.golang.org,direct
 # Disable the saved configuration and explicitly clear bypasses inherited from
 # the invoking shell before downloading either dependencies or the scanner.
 export GOPRIVATE= GONOSUMDB= GONOPROXY= GOINSECURE=
+# A target, compiler or experiment inherited from the invoking shell would
+# change the helper without changing any recorded build input. Use the host
+# target and the default toolchain settings.
+unset GOOS GOARCH GOARM64 GOAMD64 GOEXPERIMENT CGO_ENABLED CC CXX AR
 KEYBASE_MINIMAL_MACOS_VERSION="$(cat "$PROJECT_ROOT/.macos-version")"
 [[ "$KEYBASE_MINIMAL_MACOS_VERSION" =~ ^[0-9]+\.[0-9]+$ ]] || {
     printf '%s\n' 'Invalid macOS deployment version.' >&2

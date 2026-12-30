@@ -163,8 +163,11 @@ int kb_spawn_account(const char *executable, int action, char *const envp[],
     if (result) {
         destroy_spawn(&spawn); close(master); close(slave); errno = result; return -1;
     }
+    // Keep in step with KeybaseClient.arguments. "--pinentry none" stops the
+    // CLI from executing an external pinentry program with the passphrase.
     char *argv[] = {(char *)executable, "--no-auto-fork", "--no-debug",
-                    "--app-start-mode", "minimalist", (char *)command, NULL};
+                    "--app-start-mode", "minimalist", "--pinentry", "none",
+                    (char *)command, NULL};
     pid_t child = fork();
     if (child == -1) { destroy_spawn(&spawn); close(master); close(slave); return -1; }
     if (child == 0) {

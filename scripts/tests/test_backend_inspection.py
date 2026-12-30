@@ -85,6 +85,20 @@ class SurfaceTests(unittest.TestCase):
             with self.subTest(expected=expected), self.assertRaises(surface.SurfaceError):
                 surface.check_go_toolchain({"goVersion": "go1.27.3"}, expected)
 
+    def test_backend_requires_safe_decoder_build_tags(self):
+        data = (b"/tmp/helper: go1.27.4\n\tpath\tgithub.com/keybase/client/go/keybase\n"
+                b"\tmod\tgithub.com/keybase/client/go\t(devel)\t\n"
+                b"\tbuild\t-tags=production,minimalist,safe\n")
+        surface.check_build_tags(surface.parse_go_metadata(data))
+        surface.check_build_tags({"buildSettings": {"-tags": "safe,minimalist,production"}})
+        for tags in ("production,minimalist", "minimalist,safe", "production,safe", "production,minimalist,safe,devel",
+                     "production,minimalist,safe,", "production minimalist safe", "production,minimalist,unsafe", "", None):
+            with self.subTest(tags=tags), self.assertRaises(surface.SurfaceError):
+                surface.check_build_tags({"buildSettings": {"-tags": tags}})
+        for metadata in ({}, {"buildSettings": {}}, {"buildSettings": {"tags": "production,minimalist,safe"}}):
+            with self.subTest(metadata=metadata), self.assertRaises(surface.SurfaceError):
+                surface.check_build_tags(metadata)
+
     def symbols(self, *symbols):
         return ("_main.main t 1000 0\n_runtime.main t 2000 0\n" + "\n".join(symbols)).encode()
 

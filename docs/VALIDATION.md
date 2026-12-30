@@ -1,5 +1,30 @@
 # Validation record
 
+## December 30, 2026 merge of the review branch with main
+
+The November hardening and review fixes below were merged with the December 14
+changes. Where both sides fixed the same defect, the December 14 version is
+kept: thread order of unverifiable messages, and the sidebar selection restored
+after reconnecting. The service launch keeps its cancellation check and gains
+`--pinentry none` through the shared argument list. The toolchain is Go 1.27.5.
+
+The merged backend patch was applied to a fresh pinned checkout and matches its
+staged tree byte for byte. The policy and offline crypto suites passed, and the
+helper records Go 1.27.5, `golang.org/x/net` v0.64.0 and the
+`production,minimalist,safe` tags. The surface and vulnerability gates, the
+isolated logged-out smoke test, the app build and the packaged self-check
+passed, with 148 Swift tests and 59 build/release-policy fixtures.
+
+Two build-script findings from the November 30 review were closed with the
+merge. The release source check rejects ignored files outside the top-level
+build directories, and backend builds no longer inherit `GOOS`, `GOARCH`,
+`GOEXPERIMENT`, `CGO_ENABLED` or a compiler override. Both have fixtures, for
+61 build/release-policy fixtures in total.
+
+Not covered: no live account was used, and Developer ID signing and notarization
+were not run for this merge. The other open findings listed under November 30
+are unchanged.
+
 ## December 14, 2026 daily-use fixes
 
 The Apple silicon development build passed 147 Swift tests and 57 Python
@@ -28,6 +53,63 @@ target checks.
 These checks used synthetic accounts and a temporary logged-out profile.
 [Live two-device acceptance](ACCEPTANCE.md), testing on the oldest supported
 macOS version, Developer ID signing and notarization remain separate.
+
+## November 30, 2026 review fixes
+
+A read-through of the frontend and the build/release scripts led to four small
+fixes. Unverifiable messages now stay in thread order instead of moving to the
+top of a page. A conversation restored after reconnecting is highlighted in the
+sidebar. The bundled manifest and notices are installed world-readable rather
+than with the 0600 mode of their temporary build files, so a second account on
+the same Mac can verify the backend. The release checksum file records a bare
+file name, so it verifies beside a download.
+
+Local checks passed 97 Swift tests and 50 build/release-policy fixtures. The app
+was rebuilt with the pinned backend; the surface and vulnerability gates, the
+package check and the packaged self-check passed, and the installed manifest and
+notices have mode 0644.
+
+Three backend policy gaps found by a read-only review of the patch were then
+closed. Text is no longer sent as a disappearing message, or permanently into a
+disappearing conversation, when retention or a timer stored by another device
+would apply; the lookup failing also refuses the send. The backend's log
+directory moved from the shared `~/Library/Logs` into its own namespace. The
+guarded new-conversation method refuses team channels. Each has a policy test;
+the log-directory and new-conversation tests were confirmed to fail with their
+fix disabled, and the smoke test now rejects any log file outside the namespaced
+directory. The patch was regenerated and applied to a fresh pinned checkout; the
+policy and offline crypto suites, surface and vulnerability gates, smoke test,
+package check and packaged self-check passed.
+
+Not covered: none of the three was exercised against a live account, so a send
+into a real disappearing conversation, and ordinary sends after the new lookup,
+remain acceptance checks. Other findings from that review are not addressed:
+read receipts are bound to the account only when queued, joining a never-joined
+channel by ID may fail, and mention- or command-triggered bots are not detected.
+The Developer ID/notarization path was not run because no distribution identity
+is installed on the build machine, and no published release exists yet. The app
+was not launched from a downloaded, quarantined copy on a second Mac. No live
+account was used.
+
+## November 12, 2026 hardening checks
+
+Three changes followed a source review: the Go pin moved to 1.27.4, the backend
+build and tests gained go-codec's `safe` tag with a matching surface-check gate,
+and every helper invocation now passes `--pinentry none`. Local checks passed 96
+Swift tests and 49 build/release-policy fixtures (one skipped).
+
+The fresh pinned/patched backend compiled with `production,minimalist,safe` and
+passed its policy and offline crypto suites under the same decoder. Its embedded
+build metadata records Go 1.27.4 and those three tags, and its symbol table has
+no go-codec `unsafe` helper symbols. The surface check passed with 74 retained
+modules, and govulncheck v1.9.0 in binary module-level mode reported no
+advisories. The isolated logged-out service smoke test passed with no TCP
+listeners and a clean shutdown.
+
+Not covered: the app bundle was not reassembled, and login with
+`--pinentry none` was not exercised against a real account; the flag's effect is
+established from the pinned source and the fixed-argv fixtures. No live account
+was used.
 
 ## November 9, 2026 security-maintenance checks
 

@@ -104,7 +104,8 @@ service binary. [Startup code](https://github.com/keybase/client/blob/f60f2ff97e
 
 The app explicitly starts only the foreground `keybase service` command. It
 passes `--no-auto-fork`, `--no-debug`, and `--app-start-mode minimalist` for the
-documented non-GUI startup intent. The
+documented non-GUI startup intent, and `--pinentry none` so the CLI does not
+execute an external pinentry program. The
 [CLI option declaration](https://github.com/keybase/client/blob/f60f2ff97e35f2287375d95eafa7cad77d872072/go/libcmdline/cmdline.go)
 describes values other than `service` as disabling UI autostart; this is not a
 switch that removes the service's background modules.
